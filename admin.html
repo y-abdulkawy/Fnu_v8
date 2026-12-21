@@ -418,17 +418,20 @@
             const alertDiv = document.getElementById('loginAlert');
             const user = document.getElementById('adminUser').value.trim();
             const pass = document.getElementById('adminPass').value;
-
+        
             btn.disabled = true;
             btn.innerText = 'جاري التحقق...';
             alertDiv.className = 'd-none';
-
+        
             apiCall('adminLogin', { username: user, password: pass }).then(res => {
                 btn.disabled = false;
                 btn.innerText = 'دخول';
                 if (res.success) {
                     const adminName = res.adminName || 'أدمن';
                     sessionStorage.setItem(SESSION_KEY, adminName);
+                    if (res.token) {
+                        sessionStorage.setItem('fnu_auth_token', res.token);
+                    }
                     showDashboard(adminName);
                 } else {
                     alertDiv.className = 'alert alert-danger mt-3 d-block';
@@ -436,7 +439,6 @@
                 }
             });
         }
-
         function logoutAdmin() {
             currentAdmin = null;
             sessionStorage.removeItem(SESSION_KEY);
