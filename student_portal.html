@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الطالب - جامعة الفيوم الأهلية</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f6f9; display: flex; flex-direction: column; height: 100vh; }
+
+        /* شريط التبويبات */
+        .tabs-header {
+            background-color: #0d47a1;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            min-height: 70px;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+
+        /* حاوية أزرار التابات (مخفية قبل تسجيل الدخول) */
+        .portal-tabs-group {
+            display: none;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .portal-tabs-group.visible {
+            display: flex;
+        }
+
+        /* عنوان يظهر قبل تسجيل الدخول بدلاً من التابات */
+        .portal-guest-title {
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .tab-btn {
+            background-color: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 10px 26px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .tab-btn:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        .tab-btn.active {
+            background-color: white;
+            color: #0d47a1;
+            border-color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            transform: scale(1.03);
+        }
+
+        .home-btn { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); background-color: #6c757d; color: white; padding: 8px 15px; border-radius: 8px; text-decoration: none; font-weight: bold; transition: 0.3s; }
+        .home-btn:hover { background-color: #5a6268; color: white; }
+
+        .iframe-container { flex-grow: 1; width: 100%; border: none; }
+        iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+    <!-- شريط التبويبات -->
+    <div class="tabs-header">
+        <a href="index.html" class="home-btn">🏠 الرئيسية</a>
+
+        <div id="guestHeaderTitle" class="portal-guest-title">🎓 بوابة الطالب - جامعة الفيوم الأهلية</div>
+
+        <div id="portalTabsGroup" class="portal-tabs-group">
+            <button id="ebookTabBtn" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
+            <button id="gpaTabBtn" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
+        </div>
+    </div>
+
+    <!-- عرض الصفحات -->
+    <div class="iframe-container">
+        <iframe id="ebookFrame" src="student_ebook.html"></iframe>
+        <iframe id="gpaFrame" src="student_gpatracker.html" style="display: none;"></iframe>
+    </div>
+
+    <script>
+        const STUDENT_SESSION_KEY = 'fnu_student_session_v1';
+
+        function setTabsVisibility(isLoggedIn) {
+            const tabsGroup = document.getElementById('portalTabsGroup');
+            const guestTitle = document.getElementById('guestHeaderTitle');
+
+            if (isLoggedIn) {
+                tabsGroup.classList.add('visible');
+                guestTitle.style.display = 'none';
+            } else {
+                tabsGroup.classList.remove('visible');
+                guestTitle.style.display = 'block';
+                // الرجوع لصفحة الكتاب الإلكتروني (شاشة الدخول) عند تسجيل الخروج
+                switchTab('ebook', document.getElementById('ebookTabBtn'));
+            }
+        }
+
+        function hasSavedStudentSession() {
+            try {
+                const raw = localStorage.getItem(STUDENT_SESSION_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                return Boolean(parsed && parsed.user && (parsed.user.nationalId || parsed.user.fullName));
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function switchTab(tabName, btn) {
+            document.getElementById('ebookFrame').style.display = 'none';
+            document.getElementById('gpaFrame').style.display = 'none';
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+
+            if (tabName === 'ebook') {
+                document.getElementById('ebookFrame').style.display = 'block';
+            } else if (tabName === 'gpa') {
+                document.getElementById('gpaFrame').style.display = 'block';
+            }
+            if (btn) btn.classList.add('active');
+        }
+
+        // استقبال إشعار الدخول/الخروج من student_ebook.html
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'STUDENT_AUTH_CHANGED') {
+                setTabsVisibility(Boolean(event.data.loggedIn));
+            }
+        });
+
+        // متابعة تغيّر localStorage كخيار احتياطي
+        window.addEventListener('storage', function(event) {
+            if (event.key === STUDENT_SESSION_KEY) {
+                setTabsVisibility(hasSavedStudentSession());
+            }
+        });
+
+        // التحقق عند تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', function() {
+            setTabsVisibility(hasSavedStudentSession());
+        });
+    </script>
+
+</body>
+</html>

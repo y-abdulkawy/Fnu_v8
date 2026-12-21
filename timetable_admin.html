@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة الجدول الدراسي</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        .timetable-wrapper { overflow-x: auto; background: white; padding: 10px; border-radius: 10px; width: 100%; border: 1px solid #dee2e6; }
+        .timetable-main { border-collapse: collapse; width: 100%; min-width: 1500px; text-align: center; font-size: 11px; }
+        .timetable-main th, .timetable-main td { border: 1px solid #adb5bd; padding: 3px; }
+        .timetable-main th { background-color: #0d6efd; color: white; font-size: 12px; }
+        .day-header { background-color: #0a58ca !important; color: white; font-weight: bold; }
+        .place-cell { background-color: #f8f9fa; font-weight: bold; width: 90px; color: #0d6efd; }
+        .capacity-cell { background-color: #e9ecef; font-weight: bold; width: 50px; }
+        
+        .cell-inputs input { 
+            width: 100%; 
+            border: 1px solid #ced4da; 
+            border-radius: 4px; 
+            font-size: 10px; 
+            padding: 2px; 
+            margin-bottom: 2px; 
+            text-align: center; 
+            background-color: #fff;
+        }
+        .cell-inputs input:focus { outline: none; border-color: #0d6efd; box-shadow: 0 0 0 0.1rem rgba(13,110,253,.25); }
+        
+        /* تنسيق الخلية المحجوزة */
+        .booked-cell { background-color: #f8d7da !important; border: 2px solid #dc3545 !important; }
+        .booked-cell input { 
+            background-color: #f8d7da; 
+            color: #842029; 
+            font-weight: bold; 
+            border-color: #f5c2c7; 
+            font-size: 11px; 
+            padding: 4px;
+        }
+        .booked-cell input:disabled { opacity: 1; cursor: not-allowed; }     
+        .login-card { max-width: 400px; margin: 100px auto; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); background: #fff; }
+        
+        .checkbox-group { max-height: 100px; overflow-y: auto; border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; background: #f8f9fa; }
+    </style>
+</head>
+<body class="bg-light">
+
+<!-- شاشة الدخول -->
+<div id="loginScreen" class="login-card">
+    <h3 class="text-center text-primary mb-4">🔐 دخول مديري البرامج</h3>
+    <form onsubmit="handleAdminLogin(event)">
+        <div class="mb-3"><label class="fw-bold">اسم المستخدم:</label><input type="text" id="adminUsername" class="form-control" required></div>
+        <div class="mb-3"><label class="fw-bold">كلمة المرور:</label><input type="password" id="adminPassword" class="form-control" required></div>
+        <button type="submit" class="btn btn-primary w-100 fw-bold" id="loginBtn">دخول</button>
+    </form>
+    <div id="loginAlert" class="alert d-none mt-3"></div>
+</div>
+
+<!-- شاشة الجدول -->
+<div id="timetableScreen" class="container-fluid mt-3 d-none">
+    
+    <!-- الهيدر -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="text-primary m-0">📅 إدارة الجدول الدراسي</h3>
+        <div>
+            <span class="badge bg-info text-dark fs-6 me-2" id="welcomeUser"></span>
+            <button class="btn btn-outline-danger btn-sm fw-bold" onclick="logoutAdmin()">خروج</button>
+        </div>
+    </div>
+
+    <!-- أزرار التنقل بين التابات -->
+    <div class="btn-group w-100 mb-3 shadow-sm" role="group">
+        <button type="button" class="btn btn-primary fw-bold" id="btnTabView" onclick="switchTab('view')">👁️ عرض الجدول</button>
+        <button type="button" class="btn btn-outline-primary fw-bold" id="btnTabManual" onclick="switchTab('manual')">➕ إضافة يدوية</button>
+        <button type="button" class="btn btn-outline-primary fw-bold" id="btnTabUpload" onclick="switchTab('upload')">📤 رفع ملف إكسيل</button>
+    </div>
+
+    <!-- 1. قسم عرض الجدول -->
+    <div id="viewContainer">
+        <!-- فلاتر العرض (مربعات اختيار) -->
+        <div class="row mb-3 bg-white p-3 rounded shadow-sm">
+            <div class="col-md-6" id="view_singleProgramView" style="display: none;">
+                <label class="fw-bold">البرنامج الدراسي:</label>
+                <input type="text" id="view_programDisplay" class="form-control" readonly style="background-color: #e9ecef; font-weight: bold; color: #0d6efd;">
+            </div>
+            <div class="col-md-6" id="view_allProgramsView" style="display: none;">
+                <label class="fw-bold">اختر البرامج (يمكن اختيار أكثر من برنامج):</label>
+                <div class="checkbox-group" id="view_programCheckboxes"></div>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="fw-bold">المستوى:</label>
+                <div class="checkbox-group">
+                    <div class="form-check">
+                        <input class="form-check-input view-level-cb" type="checkbox" value="1" id="view_lvl_1" onchange="loadSchedule()">
+                        <label class="form-check-label fw-bold" for="view_lvl_1">المستوى  الأول</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input view-level-cb" type="checkbox" value="2" id="view_lvl_2" onchange="loadSchedule()">
+                        <label class="form-check-label fw-bold" for="view_lvl_2">المستوى الثاني</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input view-level-cb" type="checkbox" value="2" id="view_lvl_2" onchange="loadSchedule()">
+                        <label class="form-check-label fw-bold" for="view_lvl_2">المستوى الثالث</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input view-level-cb" type="checkbox" value="2" id="view_lvl_2" onchange="loadSchedule()">
+                        <label class="form-check-label fw-bold" for="view_lvl_2">المستوى الرابع</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="fw-bold">العام الأكاديمي:</label>
+                <select id="view_academicYearSelect" class="form-select" onchange="loadSchedule()">
+                    <option value="2024-2025">2026-2027</option>
+                    <option value="2025-2026">2027-2028</option>
+                    <option value="2026-2027">2028-2029</option>
+                </select>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="fw-bold">الفصل الدراسي:</label>
+                <select id="view_semesterSelect" class="form-select" onchange="loadSchedule()">
+                    <option value="الفصل الخريفي">الفصل الخريفي</option>
+                    <option value="الفصل الربيعي">الفصل الربيعي</option>
+                    <option value="الفصل الصيفي">الفصل الصيفي</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="alert alert-info py-2 small mb-3" id="viewModeAlert">
+            💡 <strong>ملاحظة:</strong> الخلايا باللون <span class="text-danger fw-bold">الأحمر</span> محجوزة بواسطة برامج أخرى.
+        </div>
+
+        <div class="timetable-wrapper shadow-sm">
+            <table class="timetable-main" id="mainTable"></table>
+        </div>
+        
+        <!-- زرار الحفظ بيظهر بس لو فرقة واحدة مختارة -->
+        <div id="saveBtnContainer" class="d-none">
+            <button class="btn btn-success w-100 mt-3 fw-bold py-2" onclick="saveSchedule()" id="saveBtn">💾 حفظ الجدول (للفرقة المحددة)</button>
+        </div>
+    </div>
+
+    <!-- 2. قسم الإضافة اليدوية -->
+    <div id="manualAddContainer" class="d-none">
+        <!-- فلاتر الإضافة اليدوية -->
+        <div class="row mb-3 bg-white p-3 rounded shadow-sm">
+            <div class="col-md-6" id="manual_singleProgramView" style="display: none;">
+                <label class="fw-bold">البرنامج الدراسي:</label>
+                <input type="text" id="manual_programDisplay" class="form-control" readonly style="background-color: #e9ecef; font-weight: bold; color: #0d6efd;">
+            </div>
+            <div class="col-md-6" id="manual_allProgramsView" style="display: none;">
+                <label class="fw-bold">اختر البرنامج:</label>
+                <select id="manual_programSelect" class="form-select" onchange="populateAddForm()"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="fw-bold">المستوى:</label>
+                <select id="manual_levelSelect" class="form-select" onchange="populateAddForm()">
+                    <option value="">اختر المستوى</option>
+                    <option value="1">المستوى الأول</option>
+                    <option value="2">المستوى الثاني</option>
+                    <option value="3">المستوى الثالث</option>
+                    <option value="4">المستوى الرابع</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="fw-bold">العام الدراسي:</label>
+                <select id="manual_academicYearSelect" class="form-select" onchange="populateAddForm()">
+                    <option value="2024-2025">2024-2025</option>
+                    <option value="2025-2026">2025-2026</option>
+                    <option value="2026-2027">2026-2027</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="fw-bold">الفصل الدراسي:</label>
+                <select id="manual_semesterSelect" class="form-select" onchange="populateAddForm()">
+                    <option value="الفصل الخريفي">الفصل الخريفي</option>
+                    <option value="الفصل الربيعي">الفصل الربيعي</option>
+                    <option value="الفصل الصيفي">الفصل الصيفي</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- إضافة مقرر ودكتور جديد -->
+        <div class="bg-white p-4 rounded shadow-sm mb-4">
+            <h5 class="fw-bold text-success mb-3">1️⃣ إضافة مقرر ودكتور جديد للبرنامج</h5>
+            <div class="row g-2">
+                <div class="col-md-5"><input type="text" id="newCourseName" class="form-control" placeholder="اسم المقرر"></div>
+                <div class="col-md-5"><input type="text" id="newDoctorName" class="form-control" placeholder="اسم الدكتور"></div>
+                <div class="col-md-2"><button class="btn btn-success w-100" onclick="saveNewSubject()">حفظ</button></div>
+            </div>
+        </div>
+
+        <!-- إضافة صف للجدول -->
+        <div class="bg-white p-4 rounded shadow-sm mb-4">
+            <h5 class="fw-bold text-primary mb-3">2️⃣ إضافة صف للجدول</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="fw-bold">المكان:</label>
+                    <select id="addHall" class="form-select"></select>
+                </div>
+                <div class="col-md-4">
+                    <label class="fw-bold">اليوم:</label>
+                    <select id="addDay" class="form-select">
+                        <option value="السبت">السبت</option>
+                        <option value="الأحد">الأحد</option>
+                        <option value="الاثنين">الاثنين</option>
+                        <option value="الثلاثاء">الثلاثاء</option>
+                        <option value="الأربعاء">الأربعاء</option>
+                        <option value="الخميس">الخميس</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="fw-bold">المحاضرة:</label>
+                    <select id="addLecture" class="form-select">
+                        <option value="المحاضرة الأولى">المحاضرة الأولى</option>
+                        <option value="المحاضرة الثانية">المحاضرة الثانية</option>
+                        <option value="المحاضرة الثالثة">المحاضرة الثالثة</option>
+                        <option value="المحاضرة الرابعة">المحاضرة الرابعة</option>
+                        <option value="المحاضرة الخامسة">المحاضرة الخامسة</option>
+                    </select>
+                </div>
+                <div class="col-md-12">
+                    <label class="fw-bold">المقرر (من الدكاترة):</label>
+                    <select id="addSubject" class="form-select">
+                        <option value="">اختر المقرر...</option>
+                    </select>
+                </div>
+                <div class="col-12 mt-3">
+                    <button class="btn btn-primary w-100 fw-bold" onclick="addRowToSchedule()">إضافة الصف للجدول</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. قسم رفع ملف الإكسيل -->
+    <div id="uploadContainer" class="d-none">
+        <div class="bg-white p-4 rounded shadow-sm mb-4">
+            <h5 class="fw-bold text-warning mb-3">📤 رفع الجدول من ملف Excel</h5>
+            <div class="alert alert-warning py-2 small">
+                ⚠️ <strong>تنسيق الملف المطلوب:</strong> يجب أن يحتوي الملف على الأعمدة دي بالترتيب:
+                <br>
+                <code>Program</code> | <code>AcademicYear</code> | <code>Semester</code> | <code>Level</code> | <code>Hall</code> | <code>Day</code> | <code>Lecture</code> | <code>Course</code> | <code>Doctor</code>
+                <br>
+                <span class="text-danger fw-bold">هام جداً:</span> الكود هيقرأ (البرنامج، العام، الفصل، المستوى) من الملف نفسه، ويحفظ كل صف في مكانه الصح.
+                <br><br>
+                <a href="#" onclick="downloadExcelTemplate(); return false;" class="btn btn-outline-dark btn-sm fw-bold">📄 تحميل نموذج جاهز</a>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-9">
+                    <input type="file" id="excelFileInput" class="form-control" accept=".xlsx,.xls,.csv">
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-warning w-100 fw-bold" onclick="uploadExcelSchedule()">📤 رفع وحفظ</button>
+                </div>
+            </div>
+            <div id="excelUploadResult" class="mt-3"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const API_URL = 'https://fnuebook-api-test.yma00.workers.dev/'; 
+    
+    let HALLS = [];
+    let HALL_CAPACITIES = {};
+    
+    const DAYS = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+    const LECTURES = ["المحاضرة الأولى", "المحاضرة الثانية", "المحاضرة الثالثة", "المحاضرة الرابعة", "المحاضرة الخامسة"];
+
+    let allBookedSlots = [];
+    let currentAdminProgram = ""; 
+    let isSuperAdmin = false;
+
+    async function apiCall(action, params) {
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ action: action, ...(params || {}) })
+            });
+            return await response.json();
+        } catch (err) { return { success: false, message: err.message }; }
+    }
+
+    async function handleAdminLogin(e) {
+        e.preventDefault();
+        const u = document.getElementById('adminUsername').value.trim();
+        const p = document.getElementById('adminPassword').value.trim();
+        const btn = document.getElementById('loginBtn');
+        const alertDiv = document.getElementById('loginAlert');
+
+        btn.disabled = true; btn.innerText = 'جاري التحقق...'; alertDiv.className = 'd-none';
+
+        const res = await apiCall('loginTimetableAdmin', { username: u, password: p });
+        btn.disabled = false; btn.innerText = 'دخول';
+        
+        if (res.success) {
+            localStorage.setItem('fnu_tt_user', u);
+            localStorage.setItem('fnu_tt_isSuper', res.isSuperAdmin);
+            localStorage.setItem('fnu_tt_program', res.isSuperAdmin ? "" : res.programCode);
+            localStorage.setItem('fnu_tt_programName', res.isSuperAdmin ? "" : res.programName);
+
+            document.getElementById('loginScreen').classList.add('d-none');
+            document.getElementById('timetableScreen').classList.remove('d-none');
+            document.getElementById('welcomeUser').innerText = "مرحباً، " + u;
+
+            if (res.isSuperAdmin) {
+                isSuperAdmin = true;
+                document.getElementById('view_allProgramsView').style.display = 'block';
+                document.getElementById('view_singleProgramView').style.display = 'none';
+                document.getElementById('manual_allProgramsView').style.display = 'block';
+                document.getElementById('manual_singleProgramView').style.display = 'none';
+                setupProgramsDropdownForAdmin();
+            } else {
+                isSuperAdmin = false;
+                currentAdminProgram = res.programCode;
+                document.getElementById('view_allProgramsView').style.display = 'none';
+                document.getElementById('view_singleProgramView').style.display = 'block';
+                document.getElementById('view_programDisplay').value = res.programName;
+
+                document.getElementById('manual_allProgramsView').style.display = 'none';
+                document.getElementById('manual_singleProgramView').style.display = 'block';
+                document.getElementById('manual_programDisplay').value = res.programName;
+
+                buildTable();
+                loadSchedule();
+            }
+        } else {
+            alertDiv.className = 'alert alert-danger mt-3 d-block';
+            alertDiv.innerText = res.message;
+        }
+    }
+
+    async function setupProgramsDropdownForAdmin() {
+        const viewCbContainer = document.getElementById('view_programCheckboxes');
+        const manualSel = document.getElementById('manual_programSelect');
+        
+        viewCbContainer.innerHTML = '';
+        manualSel.innerHTML = '<option value="">اختر البرنامج...</option>';
+        
+        const res = await apiCall('getProgramsList');
+        if (res.success && res.programs) {
+            res.programs.forEach(p => { 
+                // للعرض: Checkboxes
+                viewCbContainer.innerHTML += `
+                    <div class="form-check">
+                        <input class="form-check-input view-program-cb" type="checkbox" value="${p.id}" id="view_prog_${p.id}" onchange="loadSchedule()">
+                        <label class="form-check-label fw-bold" for="view_prog_${p.id}">${p.name}</label>
+                    </div>
+                `;
+                // للإضافة: Dropdown
+                manualSel.innerHTML += `<option value="${p.id}">${p.name}</option>`; 
+            });
+        }
+        buildTable();
+    }
+
+    function buildTable() {
+        const table = document.getElementById('mainTable');
+        let html = '';
+
+        html += `<tr><th rowspan="2" style="vertical-align: middle;">المكان</th><th rowspan="2" style="vertical-align: middle;">السعة</th>`;
+        DAYS.forEach(day => {
+            html += `<th colspan="5" class="day-header">${day}</th>`;
+        });
+        html += `</tr>`;
+
+        html += `<tr>`;
+        DAYS.forEach(() => {
+            LECTURES.forEach(lect => {
+                html += `<th style="font-size:11px; background-color:#6c757d; color:white;">${lect}</th>`;
+            });
+        });
+        html += `</tr>`;
+
+        if (HALLS.length === 0) {
+            html += `<tr><td colspan="32" class="text-center text-muted fw-bold py-4">⚠️ لا توجد قاعات. يرجى رفع ملف إكسيل أو إضافة صفوف يدوياً.</td></tr>`;
+        } else {
+            HALLS.forEach((hall, hallIndex) => {
+                html += `<tr>`;
+                html += `<td class="place-cell">${hall}</td>`;
+                html += `<td class="capacity-cell">${HALL_CAPACITIES[hall] || '-'}</td>`;
+
+                DAYS.forEach((day, dayIndex) => {
+                    LECTURES.forEach((lect, lectIndex) => {
+                        const cellId = `cell_${hallIndex}_${dayIndex}_${lectIndex}`;
+                        html += `
+                            <td style="padding: 2px;">
+                                <div class="cell-inputs" id="container_${cellId}">
+                                    <input type="text" placeholder="المقرر" id="${cellId}_course" readonly>
+                                    <input type="text" placeholder="الدكتور" id="${cellId}_doctor" readonly>
+                                    <input type="text" placeholder="المستوى" id="${cellId}_level" readonly>
+                                </div>
+                            </td>
+                        `;
+                    });
+                });
+                html += `</tr>`;
+            });
+        }
+        table.innerHTML = html;
+    }
+
+    function switchTab(tab) {
+        const btnView = document.getElementById('btnTabView');
+        const btnManual = document.getElementById('btnTabManual');
+        const btnUpload = document.getElementById('btnTabUpload');
+        
+        const viewContainer = document.getElementById('viewContainer');
+        const manualContainer = document.getElementById('manualAddContainer');
+        const uploadContainer = document.getElementById('uploadContainer');
+
+        viewContainer.classList.add('d-none');
+        manualContainer.classList.add('d-none');
+        uploadContainer.classList.add('d-none');
+        
+        btnView.className = 'btn btn-outline-primary fw-bold';
+        btnManual.className = 'btn btn-outline-primary fw-bold';
+        btnUpload.className = 'btn btn-outline-primary fw-bold';
+
+        if (tab === 'view') {
+            btnView.className = 'btn btn-primary fw-bold';
+            viewContainer.classList.remove('d-none');
+            loadSchedule();
+        } else if (tab === 'manual') {
+            btnManual.className = 'btn btn-primary fw-bold';
+            manualContainer.classList.remove('d-none');
+            populateAddForm();
+        } else if (tab === 'upload') {
+            btnUpload.className = 'btn btn-primary fw-bold';
+            uploadContainer.classList.remove('d-none');
+        }
+    }
+
+    // دالة مساعدة لجلب الفرق المختارة
+    function getSelectedLevels() {
+        const checkboxes = document.querySelectorAll('.view-level-cb:checked');
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+
+    // دالة مساعدة لجلب البرامج المختارة
+    function getSelectedPrograms() {
+        if (!isSuperAdmin) return [currentAdminProgram];
+        const checkboxes = document.querySelectorAll('.view-program-cb:checked');
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+
+    async function populateAddForm() {
+        const hallSelect = document.getElementById('addHall');
+        hallSelect.innerHTML = '';
+        
+        if (HALLS.length === 0) {
+            hallSelect.innerHTML = '<option value="">⚠️ ارفع ملف إكسيل أولاً عشان تتضاف القاعات</option>';
+        } else {
+            HALLS.forEach(h => hallSelect.innerHTML += `<option value="${h}">${h} (${HALL_CAPACITIES[h] || 50} طالب)</option>`);
+        }
+
+        let program = isSuperAdmin ? document.getElementById('manual_programSelect').value : currentAdminProgram;
+        if (!program) return;
+
+        const res = await apiCall('getSubjects', { program: program });
+        const subSelect = document.getElementById('addSubject');
+        subSelect.innerHTML = '<option value="">اختر المقرر...</option>';
+        if (res.success && res.subjects) {
+            res.subjects.forEach(s => {
+                subSelect.innerHTML += `<option value="${s.courseName}" data-doctor="${s.doctorName}">${s.courseName} - د. ${s.doctorName}</option>`;
+            });
+        }
+    }
+
+    async function saveNewSubject() {
+        let program = isSuperAdmin ? document.getElementById('manual_programSelect').value : currentAdminProgram;
+        const course = document.getElementById('newCourseName').value.trim();
+        const doctor = document.getElementById('newDoctorName').value.trim();
+
+        if (!program) return alert("اختر البرنامج أولاً من الفلاتر فوق");
+        if (!course || !doctor) return alert("اكتب اسم المقرر والدكتور");
+
+        const res = await apiCall('addSubject', { payload: { program: program, courseName: course, doctorName: doctor } });
+        alert(res.message);
+        if (res.success) {
+            document.getElementById('newCourseName').value = '';
+            document.getElementById('newDoctorName').value = '';
+            populateAddForm();
+        }
+    }
+
+    async function addRowToSchedule() {
+        let program = isSuperAdmin ? document.getElementById('manual_programSelect').value : currentAdminProgram;
+        const level = document.getElementById('manual_levelSelect').value;
+        const academicYear = document.getElementById('manual_academicYearSelect').value;
+        const semester = document.getElementById('manual_semesterSelect').value;
+        
+        const hall = document.getElementById('addHall').value;
+        const day = document.getElementById('addDay').value;
+        const lecture = document.getElementById('addLecture').value;
+        const subSelect = document.getElementById('addSubject');
+        const course = subSelect.value;
+        
+        if (!program || !level) return alert("اختر البرنامج و أولاً");
+        if (!course) return alert("اختر المقرر");
+        
+        const doctorName = subSelect.options[subSelect.selectedIndex].getAttribute('data-doctor') || "غير محدد";
+
+        const schedule = [{ 
+            day: day, lecture: lecture, hall: hall,
+            courseName: course, doctorName: doctorName, studentLevel: level,
+            capacity: HALL_CAPACITIES[hall]
+        }];
+
+        const res = await apiCall('saveProgramSchedule', {
+            payload: { program: program, level: level, academicYear: academicYear, semester: semester, schedule: schedule }
+        });
+
+        alert(res.message);
+        if (res.success) {
+            switchTab('view'); 
+        }
+    }
+
+    async function loadSchedule() {
+        const selectedPrograms = getSelectedPrograms();
+        const selectedLevels = getSelectedLevels();
+        const academicYear = document.getElementById('view_academicYearSelect').value;
+        const semester = document.getElementById('view_semesterSelect').value;
+
+        // إظهار/إخفاء زرار الحفظ حسب عدد الفرق المختارة
+        const saveBtnContainer = document.getElementById('saveBtnContainer');
+        if (selectedLevels.length === 1 && selectedPrograms.length === 1) {
+            saveBtnContainer.classList.remove('d-none');
+            document.querySelectorAll('.cell-inputs input').forEach(inp => {
+                if (!inp.disabled) inp.readOnly = false; // تفعيل التعديل
+            });
+        } else {
+            saveBtnContainer.classList.add('d-none');
+            document.querySelectorAll('.cell-inputs input').forEach(inp => {
+                inp.readOnly = true; // قفل التعديل لو أكتر من فرقة
+            });
+        }
+
+        if (selectedPrograms.length === 0 || selectedLevels.length === 0) {
+            document.querySelectorAll('.cell-inputs input').forEach(input => {
+                input.value = '';
+                input.disabled = false;
+                input.readOnly = true;
+            });
+            document.querySelectorAll('.cell-inputs').forEach(div => div.parentElement.classList.remove('booked-cell'));
+            return;
+        }
+
+        const res = await apiCall('getBookedSlots', { academicYear: academicYear, semester: semester });
+        
+        if (res.success) {
+            allBookedSlots = res.booked;
+            
+            allBookedSlots.forEach(b => {
+                if (b.hall && !HALLS.includes(b.hall)) {
+                    HALLS.push(b.hall);
+                    HALL_CAPACITIES[b.hall] = b.capacity || 50;
+                }
+            });
+            
+            buildTable(); 
+            fillTableWithData(selectedPrograms, selectedLevels, academicYear, semester);
+        } else {
+            alert("خطأ في جلب البيانات: " + res.message);
+        }
+    }
+
+    function fillTableWithData(selectedPrograms, selectedLevels, currentYear, currentSemester) {
+        document.querySelectorAll('.cell-inputs input').forEach(input => {
+            input.value = '';
+            input.disabled = false;
+            input.readOnly = true;
+        });
+        document.querySelectorAll('.cell-inputs').forEach(div => div.parentElement.classList.remove('booked-cell'));
+
+        allBookedSlots.forEach(booking => {
+            if (booking.academicYear !== currentYear || booking.semester !== currentSemester) return;
+
+            const hallIndex = HALLS.indexOf(booking.hall);
+            const dayIndex = DAYS.indexOf(booking.day);
+            const lectIndex = LECTURES.indexOf(booking.lecture);
+
+            if (hallIndex !== -1 && dayIndex !== -1 && lectIndex !== -1) {
+                const cellId = `cell_${hallIndex}_${dayIndex}_${lectIndex}`;
+                const container = document.getElementById(`container_${cellId}`);
+                
+                if (container) {
+                    // هل الحجز ده تابع للبرامج والفرق المختارة؟
+                    const isMine = selectedPrograms.includes(booking.program) && selectedLevels.includes(booking.level);
+                    
+                    if (isMine) {
+                        let courseTxt = booking.courseName || "";
+                        // لو أكتر من فرقة معروضة، نضيف اسم المستوى عشان نعرف نفرق
+                        if (selectedLevels.length > 1) {
+                            courseTxt = `[ف${booking.level}] ${courseTxt}`;
+                        }
+                        
+                        document.getElementById(`${cellId}_course`).value = courseTxt;
+                        document.getElementById(`${cellId}_doctor`).value = booking.doctorName || "";
+                        document.getElementById(`${cellId}_level`).value = booking.studentLevel || "";
+                        
+                        // لو مختار فرقة واحدة بس، نخلي الخلية قابلة للتعديل (عشان الحفظ)
+                        if (selectedLevels.length === 1 && selectedPrograms.length === 1) {
+                            document.getElementById(`${cellId}_course`).readOnly = false;
+                            document.getElementById(`${cellId}_doctor`).readOnly = false;
+                            document.getElementById(`${cellId}_level`).readOnly = false;
+                        }
+                    } else {
+                        container.parentElement.classList.add('booked-cell');
+                        document.getElementById(`${cellId}_course`).value = booking.courseName || "محجوز";
+                        document.getElementById(`${cellId}_doctor`).value = "د. " + (booking.doctorName || "غير محدد");
+                        document.getElementById(`${cellId}_level`).value = booking.studentLevel || "";
+                        
+                        document.getElementById(`${cellId}_course`).disabled = true;
+                        document.getElementById(`${cellId}_doctor`).disabled = true;
+                        document.getElementById(`${cellId}_level`).disabled = true;
+                    }
+                }
+            }
+        });
+    }
+
+    async function saveSchedule() {
+        const selectedPrograms = getSelectedPrograms();
+        const selectedLevels = getSelectedLevels();
+        const academicYear = document.getElementById('view_academicYearSelect').value;
+        const semester = document.getElementById('view_semesterSelect').value;
+
+        if (selectedPrograms.length !== 1 || selectedLevels.length !== 1) {
+            return alert("لا يمكن الحفظ إلا عند اختيار برنامج واحد وفرقة واحدة.");
+        }
+
+        const program = selectedPrograms[0];
+        const level = selectedLevels[0];
+
+        const schedule = [];
+        HALLS.forEach((hall, hallIndex) => {
+            DAYS.forEach((day, dayIndex) => {
+                LECTURES.forEach((lect, lectIndex) => {
+                    const cellId = `cell_${hallIndex}_${dayIndex}_${lectIndex}`;
+                    const course = document.getElementById(`${cellId}_course`).value.trim();
+                    const doctor = document.getElementById(`${cellId}_doctor`).value.trim();
+                    const stuLevel = document.getElementById(`${cellId}_level`).value.trim();
+
+                    if (course || doctor || stuLevel) {
+                        schedule.push({ 
+                            day: day, lecture: lect, hall: hall, 
+                            courseName: course, doctorName: doctor, studentLevel: stuLevel, 
+                            capacity: HALL_CAPACITIES[hall] 
+                        });
+                    }
+                });
+            });
+        });
+
+        if (schedule.length === 0) return alert("لم تقم بإدخال أي بيانات في الجدول.");
+
+        const btn = document.getElementById('saveBtn');
+        btn.disabled = true; btn.innerText = 'جاري الحفظ...';
+
+        const res = await apiCall('saveProgramSchedule', {
+            payload: { program: program, level: level, academicYear: academicYear, semester: semester, schedule: schedule }
+        });
+
+        btn.disabled = false; btn.innerText = '💾 حفظ الجدول (للفرقة المحددة)';
+        alert(res.message);
+        if (res.success) loadSchedule();
+    }
+
+    function downloadExcelTemplate() {
+        const headers = ["Program", "AcademicYear", "Semester", "Level", "Hall", "Day", "Lecture", "Course", "Doctor"];
+        const sample = [
+            ["Microbiology", "2024-2025", "الفصل الأول", "1", "2B-EDU01", "السبت", "المحاضرة الأولى", "كيمياء عضوية", "د. أحمد محمد"],
+            ["Microbiology", "2024-2025", "الفصل الأول", "1", "3B-LAB02", "الأحد", "المحاضرة الثانية", "فيزياء عامة", "د. منى علي"]
+        ];
+        
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...sample]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Timetable");
+        XLSX.writeFile(wb, "نموذج_الجدول_الدراسي.xlsx");
+    }
+
+    async function uploadExcelSchedule() {
+        const fileInput = document.getElementById('excelFileInput');
+        const resultDiv = document.getElementById('excelUploadResult');
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            resultDiv.innerHTML = '<div class="alert alert-danger py-2">⚠️ اختر ملف أولاً</div>';
+            return;
+        }
+
+        resultDiv.innerHTML = '<div class="alert alert-info py-2">⏳ جاري قراءة الملف واستخراج البيانات...</div>';
+
+        try {
+            const data = await file.arrayBuffer();
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+            if (rows.length === 0) {
+                resultDiv.innerHTML = '<div class="alert alert-danger py-2">⚠️ الملف فاضي!</div>';
+                return;
+            }
+
+            const groupedSchedules = {};
+            const errors = [];
+            const extractedHalls = new Set(); 
+
+            rows.forEach((row, idx) => {
+                const rowProgram = String(row.Program || "").trim();
+                const rowYear = String(row.AcademicYear || "").trim();
+                const rowSemester = String(row.Semester || "").trim();
+                const rowLevel = String(row.Level || "").trim();
+                
+                const hall = String(row.Hall || "").trim();
+                const day = String(row.Day || "").trim();
+                const lecture = String(row.Lecture || "").trim();
+                const course = String(row.Course || "").trim();
+                const doctor = String(row.Doctor || "").trim();
+
+                const rowNum = idx + 2;
+
+                if (!rowProgram && !hall && !day && !lecture && !course) return; 
+
+                if (!rowProgram || !rowYear || !rowSemester || !rowLevel) {
+                    errors.push(`صف ${rowNum}: تأكد من وجود (Program, AcademicYear, Semester, Level)`);
+                    return;
+                }
+                if (!hall || !day || !lecture) {
+                    errors.push(`صف ${rowNum}: ناقص Hall/Day/Lecture`);
+                    return;
+                }
+                
+                extractedHalls.add(hall);
+
+                const key = `${rowProgram}__${rowYear}__${rowSemester}__${rowLevel}`;
+                if (!groupedSchedules[key]) {
+                    groupedSchedules[key] = {
+                        program: rowProgram,
+                        academicYear: rowYear,
+                        semester: rowSemester,
+                        level: rowLevel,
+                        schedule: []
+                    };
+                }
+
+                groupedSchedules[key].schedule.push({
+                    day: day,
+                    lecture: lecture,
+                    hall: hall,
+                    courseName: course,
+                    doctorName: doctor,
+                    studentLevel: rowLevel,
+                    capacity: HALL_CAPACITIES[hall] || 50
+                });
+            });
+
+            if (errors.length > 0) {
+                resultDiv.innerHTML = `<div class="alert alert-danger py-2"><strong>⚠️ أخطاء في الملف (${errors.length}):</strong><br>${errors.slice(0, 10).join('<br>')}${errors.length > 10 ? '<br>...' : ''}</div>`;
+                return;
+            }
+
+            if (Object.keys(groupedSchedules).length === 0) {
+                resultDiv.innerHTML = '<div class="alert alert-danger py-2">⚠️ مفيش صفوف صالحة في الملف!</div>';
+                return;
+            }
+
+            HALLS = []; 
+            HALL_CAPACITIES = {};
+            extractedHalls.forEach(h => {
+                HALLS.push(h);
+                HALL_CAPACITIES[h] = 50; 
+            });
+            buildTable(); 
+
+            resultDiv.innerHTML = `<div class="alert alert-info py-2">⏳ جاري حفظ البيانات... ممكن ياخد شوية.</div>`;
+
+            let successCount = 0;
+            let failCount = 0;
+            let resultMessages = [];
+
+            for (const key in groupedSchedules) {
+                const group = groupedSchedules[key];
+                const res = await apiCall('saveProgramSchedule', {
+                    payload: { 
+                        program: group.program, 
+                        level: group.level, 
+                        academicYear: group.academicYear, 
+                        semester: group.semester, 
+                        schedule: group.schedule 
+                    }
+                });
+
+                if (res.success) {
+                    successCount++;
+                    resultMessages.push(`✅ (${group.program} - فرقة ${group.level} - ${group.semester}): تم الحفظ.`);
+                } else {
+                    failCount++;
+                    resultMessages.push(`❌ (${group.program} - فرقة ${group.level}): ${res.message}`);
+                }
+            }
+
+            let finalHtml = `<div class="alert ${failCount === 0 ? 'alert-success' : 'alert-warning'} py-2">`;
+            finalHtml += `<strong>تمت العملية!</strong> نجح حفظ ${successCount} مجموعة، فشل ${failCount}.<br><hr class="my-1">`;
+            finalHtml += resultMessages.join('<br>');
+            finalHtml += `</div>`;
+            
+            resultDiv.innerHTML = finalHtml;
+            fileInput.value = '';
+            
+            if (failCount === 0) {
+                setTimeout(() => switchTab('view'), 4000); 
+            }
+
+        } catch (err) {
+            resultDiv.innerHTML = `<div class="alert alert-danger py-2">❌ خطأ في قراءة الملف: ${err.message}</div>`;
+        }
+    }
+
+    function logoutAdmin() {
+        localStorage.removeItem('fnu_tt_user');
+        localStorage.removeItem('fnu_tt_isSuper');
+        localStorage.removeItem('fnu_tt_program');
+        localStorage.removeItem('fnu_tt_programName');
+        location.reload();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedUser = localStorage.getItem('fnu_tt_user');
+        const savedIsSuper = localStorage.getItem('fnu_tt_isSuper');
+        const savedProgram = localStorage.getItem('fnu_tt_program');
+        const savedProgramName = localStorage.getItem('fnu_tt_programName');
+
+        if (savedUser) {
+            document.getElementById('loginScreen').classList.add('d-none');
+            document.getElementById('timetableScreen').classList.remove('d-none');
+            document.getElementById('welcomeUser').innerText = "مرحباً، " + savedUser;
+
+            if (savedIsSuper === 'true') {
+                isSuperAdmin = true;
+                document.getElementById('view_allProgramsView').style.display = 'block';
+                document.getElementById('view_singleProgramView').style.display = 'none';
+                document.getElementById('manual_allProgramsView').style.display = 'block';
+                document.getElementById('manual_singleProgramView').style.display = 'none';
+                setupProgramsDropdownForAdmin();
+            } else {
+                isSuperAdmin = false;
+                currentAdminProgram = savedProgram;
+                document.getElementById('view_allProgramsView').style.display = 'none';
+                document.getElementById('view_singleProgramView').style.display = 'block';
+                document.getElementById('view_programDisplay').value = savedProgramName;
+                
+                document.getElementById('manual_allProgramsView').style.display = 'none';
+                document.getElementById('manual_singleProgramView').style.display = 'block';
+                document.getElementById('manual_programDisplay').value = savedProgramName;
+
+                buildTable();
+                loadSchedule();
+            }
+        }
+    });
+</script>
+</body>
+</html>
