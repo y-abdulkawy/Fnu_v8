@@ -523,6 +523,50 @@
                 </div>
               </div>
             </div>
+            <!-- 👈 الصق الكود الجديد هنا تحت قفلة الـ Modal مباشرةً -->
+            <div class="modal fade" id="completeQuizImagesModal" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
+              <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                  <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title fw-bold" id="completeImagesModalTitle">🖼️ استكمال الصور المفقودة</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                  </div>
+                  <div class="modal-body">
+                    <div class="small fw-bold mb-2">الصور المطلوبة الناقصة:</div>
+                    <div id="completeImagesExpectedList" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                      <label for="completeQuizImagesInput" class="form-label fw-bold mb-0">اختر الصور لإكمالها:</label>
+                      <div class="form-check m-0">
+                        <input class="form-check-input" type="checkbox" id="chkCompressMissingImages" checked>
+                        <label class="form-check-label small" for="chkCompressMissingImages">ضغط تلقائي (حتى 1400px)</label>
+                      </div>
+                    </div>
+                    <input type="file" id="completeQuizImagesInput" class="form-control"
+                           accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp,.tif,.tiff" multiple>
+                    <div class="form-text">تتم المطابقة بالاسم الكامل أو بالاسم الأساسي مع أي امتداد صورة.</div>
+
+                    <div id="completeImagesPreviewList" class="d-flex flex-wrap gap-2 mt-3"></div>
+
+                    <div id="completeImagesProgressBox" class="mt-3 d-none">
+                      <div class="small fw-bold mb-1" id="completeImagesProgressText">جاري الرفع...</div>
+                      <div class="progress" style="height: 20px;">
+                        <div id="completeImagesProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                             role="progressbar" style="width: 0%;">0%</div>
+                      </div>
+                    </div>
+
+                    <div id="completeImagesAlert" class="alert d-none mt-3 mb-0"></div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm fw-bold" data-bs-dismiss="modal">إغلاق</button>
+                    <button type="button" class="btn btn-success btn-sm fw-bold" id="btnUploadMissingImages" onclick="uploadMissingQuizImages_()">
+                      🚀 رفع الصور المتطابقة
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
 
 
         </div>
@@ -2087,233 +2131,9 @@
             }
         }
 
-        function loadMyUploads() {
-            const container = document.getElementById('myFilesContainer');
-            container.innerHTML = '<div class="text-center text-muted p-3">جاري التحميل...</div>';
+       ////////////////////////////// function loadMyUploads() {//////////////////
 
-            apiCall('fetchCoursesForDoctor', { nationalId: currentDoctor.nationalId }).then(res => {
-                if (res && res.success && res.courses.length > 0) {
-                    let html = '';
-
-                    res.courses.forEach(c => {
-                        let files = [];
-                        try {
-                            files = JSON.parse(c.fileUrl);
-                            if (!Array.isArray(files)) files = [];
-                        } catch (e) { return; }
-
-                        if (files.length === 0) return;
-
-                        let filesHtml = files.map((f, index) => {
-                            let isHidden = f.isHidden === true;
-                            let btnClass = isHidden ? 'btn-success' : 'btn-danger';
-                            let btnText = isHidden ? '👁️ إظهار' : '🙈 إخفاء الملف';
-
-                            let displayName = f.title;
-                            if (!displayName || displayName === "undefined") displayName = f.fileName;
-                            if (!displayName || displayName === "undefined") displayName = "ملف بدون اسم";
-
-                            let linkBtn = f.url ? `<a href="${f.url}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold ms-2">🔗 فتح</a>` : '';
-
-                            return `
-                                <li class="list-group-item d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <span class="fw-bold">${displayName}</span>
-                                        ${isHidden ? '<span class="badge bg-secondary ms-2">مخفي</span>' : ''}
-                                    </div>
-                                    <div>
-                                        ${linkBtn}
-                                        <button class="btn btn-sm ${btnClass} fw-bold ms-2" onclick="toggleFileVisibility('${c.courseName}', '${c.academicYear}', '${f.fileName || ''}', '${f.title || ''}', this)">
-                                            ${btnText}
-                                        </button>
-                                    </div>
-                                </li>
-                            `;
-                        }).join('');
-
-                        html += `
-                            <div class="card mb-3 shadow-sm border-0">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <strong class="text-primary">${c.courseName}</strong>
-                                        <span class="text-muted mx-2">|</span>
-                                        <small>${c.academicYear}</small>
-                                        <span class="badge bg-secondary ms-2">${c.level}</span>
-                                    </div>
-                                    <small class="text-muted">آخر تحديث: ${c.date}</small>
-                                </div>
-                                <ul class="list-group list-group-flush">
-                                    ${filesHtml}
-                                </ul>
-                            </div>
-                        `;
-                    });
-
-                    container.innerHTML = html || '<div class="alert alert-warning text-center">لا توجد ملفات سليمة لعرضها.</div>';
-                } else {
-                    container.innerHTML = '<div class="alert alert-warning text-center">لا يوجد ملفات مرفوعة.</div>';
-                }
-            });
-
-            const quizzesBody = document.getElementById('myQuizzesBody');
-            if (quizzesBody) {
-                quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري التحميل...</td></tr>';
-
-                const renderQuizzesTable = (list) => {
-                    if (!Array.isArray(list) || list.length === 0) {
-                        quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة.</td></tr>';
-                        return;
-                    }
-
-                    const groupedMap = new Map();
-                    list.forEach((item) => {
-                        const title = String(item.quizTitle || item.title || item.quiz || '').trim();
-                        const course = String(item.courseName || item.course || '').trim();
-                        if (!title && !course) return;
-
-                        const key = `${title}___${course}`;
-                        const rawCount = Number(item.questionsCount ?? item.questionCount ?? item.count ?? 0);
-                        const dateVal = item.date || item.createdAt || item.timestamp || '—';
-
-                        const itemHidden = item.isHidden === true || String(item.isHidden).toLowerCase() === 'true';
-                        if (!groupedMap.has(key)) {
-                            groupedMap.set(key, {
-                                quizTitle: title || 'بدون عنوان',
-                                courseName: course || '—',
-                                questionsCount: rawCount > 0 ? rawCount : 1,
-                                date: dateVal,
-                                isHidden: itemHidden
-                            });
-                        } else {
-                            const existing = groupedMap.get(key);
-                            if (rawCount > 0) {
-                                existing.questionsCount = Math.max(existing.questionsCount, rawCount);
-                            } else {
-                                existing.questionsCount += 1;
-                            }
-                            if ((!existing.date || existing.date === '—') && dateVal && dateVal !== '—') {
-                                existing.date = dateVal;
-                            }
-                            if (item.isHidden !== undefined) {
-                                existing.isHidden = itemHidden;
-                            }
-                        }
-                    });
-
-                    const rows = Array.from(groupedMap.values());
-                    if (rows.length === 0) {
-                        quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة.</td></tr>';
-                        return;
-                    }
-
-                    quizzesBody.innerHTML = rows.map(q => {
-                        const encTitle = encodeURIComponent(q.quizTitle);
-                        const encCourse = encodeURIComponent(q.courseName);
-                        const isHidden = q.isHidden === true;
-                        const visBtnClass = isHidden ? 'btn-success' : 'btn-danger';
-                        const visBtnText = isHidden ? '👁️ إظهار' : '🙈 إخفاء';
-                        return `
-                            <tr class="${isHidden ? 'table-secondary' : ''}">
-                                <td>
-                                    <b>${q.quizTitle}</b>
-                                    ${isHidden ? '<span class="badge bg-secondary ms-1">مخفي عن الطلاب</span>' : ''}
-                                </td>
-                                <td><span class="badge bg-secondary">${q.courseName}</span></td>
-                                <td><span class="badge bg-success">${q.questionsCount} أسئلة</span></td>
-                                <td><small>${q.date}</small></td>
-                                <td class="text-nowrap">
-                                    <button type="button" class="btn btn-sm ${visBtnClass} fw-bold me-1"
-                                            onclick="toggleQuizVisibility(decodeURIComponent('${encTitle}'), decodeURIComponent('${encCourse}'), this)">
-                                        ${visBtnText}
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold me-1 d-none"
-                                            onclick="loadQuizIntoManualForm(decodeURIComponent('${encTitle}'), decodeURIComponent('${encCourse}'))">
-                                        ♻️ إعادة تحميل
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-outline-success fw-bold"
-                                            onclick="exportQuizToExcelForReuse(decodeURIComponent('${encTitle}'), decodeURIComponent('${encCourse}'))">
-                                        ⬇️ ملف Excel
-                                    </button>
-                                </td>
-                            </tr>
-                        `;
-                    }).join('');
-                };
-
-                const localCached = getUploadedQuizzesFromLocalCache(currentDoctor?.nationalId);
-
-                apiCall('fetchQuizzesForDoctor', { nationalId: currentDoctor.nationalId }).then(async res => {
-                    const rawList = res?.quizzes || res?.data || res?.items || [];
-                    let combinedList = [...localCached];
-
-                    if (res && res.success && Array.isArray(rawList) && rawList.length > 0) {
-                        combinedList = combinedList.concat(rawList);
-                        renderQuizzesTable(combinedList);
-                        return;
-                    }
-
-                    let resultsSource = allDoctorResults;
-                    if (!Array.isArray(resultsSource) || resultsSource.length === 0) {
-                        const fallbackRes = await apiCall('fetchQuizResultsForDoctor', { nationalId: currentDoctor.nationalId });
-                        if (fallbackRes && fallbackRes.success && Array.isArray(fallbackRes.results)) {
-                            resultsSource = fallbackRes.results;
-                            allDoctorResults = fallbackRes.results;
-                        }
-                    }
-
-                    if (Array.isArray(resultsSource) && resultsSource.length > 0) {
-                        const fallbackQuizzes = resultsSource.map(r => ({
-                            quizTitle: r.quizTitle,
-                            courseName: r.courseName,
-                            questionsCount: r.answers && typeof r.answers === 'object' ? Object.keys(r.answers).length : 0,
-                            date: r.date || r.timestamp || '—'
-                        }));
-                        combinedList = combinedList.concat(fallbackQuizzes);
-                    }
-
-                    if (combinedList.length > 0) {
-                        renderQuizzesTable(combinedList);
-                    } else {
-                        quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة.</td></tr>';
-                    }
-                }).catch(() => {
-                    if (localCached.length > 0) {
-                        renderQuizzesTable(localCached);
-                    } else {
-                        quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة.</td></tr>';
-                    }
-                });
-            }
-        }
-
-        function toggleQuizVisibility(quizTitle, courseName, btnElement) {
-            if (btnElement) {
-                btnElement.disabled = true;
-                btnElement.innerText = '...';
-            }
-
-            apiCall('toggleQuizVisibility', {
-                nationalId: currentDoctor.nationalId,
-                quizTitle: quizTitle,
-                courseName: courseName
-            }).then(res => {
-                if (res && res.success) {
-                    loadMyUploads();
-                } else {
-                    alert(res?.message || 'تعذر تغيير حالة الكويز');
-                    if (btnElement) {
-                        btnElement.disabled = false;
-                        btnElement.innerText = 'إعادة محاولة';
-                    }
-                }
-            }).catch(() => {
-                alert('حدث خطأ في الاتصال بالسيرفر');
-                if (btnElement) {
-                    btnElement.disabled = false;
-                    btnElement.innerText = 'إعادة محاولة';
-                }
-            });
-        }
+      ///////////////////////////////  function toggleQuizVisibility(quizTitle, courseName, btnElement) {///////////////
 
         function toggleFileVisibility(courseName, academicYear, fileName, fileTitle, btnElement) {
             btnElement.disabled = true;
@@ -2336,60 +2156,7 @@
             });
         }
 
-        function loadDoctorResults() {
-            const container = document.getElementById('doctorQuizzesResultsList');
-            container.innerHTML = '<div class="text-center text-muted p-4">جاري تحميل النتائج...</div>';
-
-            apiCall('fetchQuizResultsForDoctor', { nationalId: currentDoctor.nationalId }).then(res => {
-                if (!res.success || res.results.length === 0) {
-                    container.innerHTML = '<div class="alert alert-warning text-center w-100">لم يقم أي طالب بحل الكويزات حتى الآن.</div>';
-                    return;
-                }
-                allDoctorResults = res.results;
-                const quizzesMap = {};
-                allDoctorResults.forEach(r => {
-                    const key = r.quizTitle + "___" + r.courseName;
-                    if (!quizzesMap[key]) {
-                        quizzesMap[key] = {
-                            title: r.quizTitle,
-                            course: r.courseName,
-                            type: r.quizType,
-                            participants: new Set(),
-                            attempts: 0
-                        };
-                    }
-                    quizzesMap[key].participants.add(r.nationalId);
-                    quizzesMap[key].attempts++;
-                });
-
-                let html = '';
-                for (const key in quizzesMap) {
-                    const q = quizzesMap[key];
-                    const isTraining = q.type === 'training';
-                    const color = isTraining ? 'info' : 'success';
-                    const icon = isTraining ? '🎯' : '📋';
-                    const label = isTraining ? 'تدريب' : 'اسينمنت';
-                    const participantsCount = q.participants.size;
-
-                    html += `
-                        <div class="col-md-6 col-lg-4">
-                            <div class="card shadow-sm border-0 h-100 border-right border-4 border-${color}">
-                                <div class="card-body text-center">
-                                    <span class="badge bg-${color} mb-2">${icon} ${label}</span>
-                                    <h5 class="fw-bold text-${color} mb-2">${q.title}</h5>
-                                    <p class="text-muted mb-3">${q.course}</p>
-                                    <span class="badge bg-primary mb-3">${participantsCount} طالب — ${q.attempts} محاولة</span>
-                                    <button class="btn btn-outline-${color} w-100 fw-bold" onclick="showQuizDetails('${key}')">
-                                        عرض التفاصيل
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }
-                container.innerHTML = html;
-            });
-        }
+       ///////////////////////////////// function loadDoctorResults() {/////////////
 
         function normalizeCorrectOption(rawVal) {
             if (rawVal === undefined || rawVal === null) return '';
@@ -2406,179 +2173,7 @@
             return map[cleaned] || '';
         }
 
-        async function showQuizStats(quizTitle, courseName) {
-            document.getElementById('statsModalTitle').innerText = "📊 تقرير تفصيلي وتحليل إجابات: " + quizTitle;
-            const container = document.getElementById('chartsContainer');
-            container.innerHTML = '<div class="col-12 text-center py-5"><h4>⏳ جاري حساب النسب وتجهيز التقرير...</h4></div>';
-
-            const statsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('statsModal'));
-            statsModal.show();
-
-            const res = await apiCall('getQuizDetailsForDoctor', { quizTitle: quizTitle, courseName: courseName });
-
-            if (!res || !res.success) {
-                container.innerHTML = `<div class="col-12 text-center text-danger"><h5>❌ خطأ: ${res?.message || 'تعذر جلب البيانات'}</h5></div>`;
-                return;
-            }
-
-            const qStats = res.stats || {};
-            const correctAnswers = res.correctAnswers || [];
-            const questionsMeta = res.questions || res.quizQuestions || [];
-
-            const qKeys = Object.keys(qStats);
-            if (qKeys.length === 0) {
-                container.innerHTML = '<div class="col-12 text-center text-muted py-5"><h5>لم يقم أي طالب بحل هذا الكويز بعد.</h5></div>';
-                return;
-            }
-
-            container.innerHTML = '';
-
-            qKeys.forEach((qIdx) => {
-                const stat = qStats[qIdx] || { total: 0, options: {} };
-                const idxNum = parseInt(qIdx, 10);
-                const qMeta = questionsMeta[idxNum] || {};
-
-                const questionText =
-                    qMeta.question ||
-                    qMeta.text ||
-                    stat.question ||
-                    `السؤال رقم ${idxNum + 1}`;
-
-                const optionTexts = [
-                    qMeta.opt1 || qMeta.options?.[0] || 'الاختيار 1',
-                    qMeta.opt2 || qMeta.options?.[1] || 'الاختيار 2',
-                    qMeta.opt3 || qMeta.options?.[2] || 'الاختيار 3',
-                    qMeta.opt4 || qMeta.options?.[3] || 'الاختيار 4'
-                ];
-
-                const rawCorrect =
-                    (Array.isArray(correctAnswers) ? correctAnswers[idxNum] : correctAnswers?.[qIdx]) ??
-                    qMeta.correctAnswer ??
-                    qMeta.correct ??
-                    stat.correctAnswer ??
-                    '';
-
-                const correctOptNum = normalizeCorrectOption(rawCorrect);
-
-                const totalAnswers = Number(stat.total) || 0;
-                const counts = ['1', '2', '3', '4'].map(optKey => Number(stat.options?.[optKey]) || 0);
-                const percentages = counts.map(cnt =>
-                    totalAnswers > 0 ? ((cnt / totalAnswers) * 100).toFixed(1) : '0.0'
-                );
-
-                const optionsReportHtml = ['1', '2', '3', '4'].map((optKey, i) => {
-                    const isCorrect = correctOptNum !== '' && optKey === correctOptNum;
-                    const count = counts[i];
-                    const pct = percentages[i];
-                    const optLabel = optionTexts[i];
-
-                    const rowClass = isCorrect
-                        ? 'bg-success bg-opacity-10 border-success text-success fw-bold'
-                        : 'bg-light border-secondary-subtle text-dark';
-
-                    return `
-                        <div class="p-2 mb-2 rounded border ${rowClass}">
-                            <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-                                <div>
-                                    <span>${isCorrect ? '✅' : '•'} <strong>اختيار ${optKey}:</strong> ${optLabel}</span>
-                                    ${isCorrect ? '<span class="badge bg-success ms-2">الإجابة الصحيحة</span>' : ''}
-                                </div>
-                                <div class="text-nowrap">
-                                    <span class="badge ${isCorrect ? 'bg-success' : 'bg-secondary'}">${pct}%</span>
-                                    <small class="text-muted ms-1">(${count} طالب)</small>
-                                </div>
-                            </div>
-                            <div class="progress mt-2" style="height: 7px;">
-                                <div class="progress-bar ${isCorrect ? 'bg-success' : 'bg-primary'}"
-                                     role="progressbar"
-                                     style="width: ${pct}%;"
-                                     aria-valuenow="${pct}"
-                                     aria-valuemin="0"
-                                     aria-valuemax="100"></div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                const chartDivId = `chart_${qIdx}`;
-                container.innerHTML += `
-                    <div class="col-12">
-                        <div class="card shadow-sm border-0">
-                            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <span class="fw-bold text-primary">س${idxNum + 1}: ${questionText}</span>
-                                <span class="badge bg-dark">إجمالي الإجابات: ${totalAnswers}</span>
-                            </div>
-                            <div class="card-body">
-                                <div class="row g-4 align-items-center">
-                                    <div class="col-lg-7">
-                                        ${optionsReportHtml}
-                                    </div>
-                                    <div class="col-lg-5">
-                                        <canvas id="${chartDivId}" style="max-height: 240px;"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-
-                setTimeout(() => {
-                    const canvasEl = document.getElementById(chartDivId);
-                    if (!canvasEl) return;
-                    const ctx = canvasEl.getContext('2d');
-
-                    const bgColors = ['1', '2', '3', '4'].map(opt =>
-                        (correctOptNum !== '' && opt === correctOptNum)
-                            ? 'rgba(25, 135, 84, 0.85)'
-                            : 'rgba(13, 110, 253, 0.45)'
-                    );
-                    const borderColors = ['1', '2', '3', '4'].map(opt =>
-                        (correctOptNum !== '' && opt === correctOptNum)
-                            ? 'rgba(25, 135, 84, 1)'
-                            : 'rgba(13, 110, 253, 1)'
-                    );
-
-                    new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels: ['اختيار 1', 'اختيار 2', 'اختيار 3', 'اختيار 4'],
-                            datasets: [{
-                                label: 'نسبة الاختيار (%)',
-                                data: percentages.map(Number),
-                                backgroundColor: bgColors,
-                                borderColor: borderColors,
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: {
-                                legend: { display: false },
-                                tooltip: {
-                                    callbacks: {
-                                        label: function(context) {
-                                            const i = context.dataIndex;
-                                            return `${percentages[i]}% (${counts[i]} من ${totalAnswers})`;
-                                        }
-                                    }
-                                }
-                            },
-                            scales: {
-                                y: {
-                                    beginAtZero: true,
-                                    max: 100,
-                                    ticks: {
-                                        callback: function(value) { return value + '%'; }
-                                    }
-                                }
-                            }
-                        }
-                    });
-                }, 100);
-            });
-        }
-
+      //////////////////  async function showQuizStats(quizTitle, courseName) {////////////////////////////
         function exportModalTableToExcel() {
             const table = document.getElementById('detailedResultsTable');
             if (!table) return;
@@ -2767,290 +2362,14 @@
             });
         }
 
-        function groupAttemptsByStudent(rows) {
-            const groups = new Map();
+     ////////////////////////////////   function groupAttemptsByStudent(rows) {/////////////////////////////
 
-            rows.forEach((row, index) => {
-                const nid = String(row.nationalId || row.nid || row.id || '').trim();
-                const studentName = String(row.studentName || row.name || '').trim();
-                const quiz = String(row.quizTitle || row.quiz || '').trim();
-                const course = String(row.courseName || row.course || '').trim();
-                const stuIdentifier = nid || studentName || `unknown_${index}`;
-                const key = `${stuIdentifier}___${quiz}___${course}`;
 
-                const score = Number(row.earnedGrades ?? row.score ?? row.grade ?? 0);
-                const attemptObj = {
-                    ...row,
-                    _score: isNaN(score) ? 0 : score,
-                    _rawIndex: index
-                };
+       ///////////////////// async function getQuizQuestionsMeta(quizTitle, courseName) /////////////////////////////
 
-                if (!groups.has(key)) {
-                    groups.set(key, {
-                        key,
-                        nationalId: nid,
-                        studentName: studentName,
-                        quizTitle: quiz,
-                        courseName: course,
-                        attempts: [attemptObj],
-                        bestAttempt: attemptObj
-                    });
-                } else {
-                    const entry = groups.get(key);
-                    entry.attempts.push(attemptObj);
-                    if (attemptObj._score > entry.bestAttempt._score) {
-                        entry.bestAttempt = attemptObj;
-                    }
-                }
-            });
+      ///  function openStudentAttemptsModal(encodedKey) {//////////////////
 
-            return Array.from(groups.values()).map(entry => {
-                entry.attempts.sort((a, b) => {
-                    const tA = a.timestamp || a.date ? new Date(a.timestamp || a.date).getTime() : a._rawIndex;
-                    const tB = b.timestamp || b.date ? new Date(b.timestamp || b.date).getTime() : b._rawIndex;
-                    return tA - tB;
-                });
-                entry.attempts.forEach((att, idx) => {
-                    const explicitNum = Number(att.attemptNumber ?? att.attempt);
-                    att.attemptNumber = (!isNaN(explicitNum) && explicitNum > 0) ? explicitNum : (idx + 1);
-                });
-                return entry;
-            });
-        }
-
-        let groupedStudentAttempts = [];
-        let activeAttemptGroup = null;
-        const quizMetaCache = new Map();
-
-        async function getQuizQuestionsMeta(quizTitle, courseName) {
-            const cacheKey = `${quizTitle}___${courseName}`;
-            if (quizMetaCache.has(cacheKey)) {
-                return quizMetaCache.get(cacheKey);
-            }
-
-            try {
-                const res = await apiCall('getQuizDetailsForDoctor', {
-                    quizTitle: quizTitle,
-                    courseName: courseName
-                });
-
-                if (res && res.success) {
-                    const questions = Array.isArray(res.questions)
-                        ? res.questions
-                        : (Array.isArray(res.quizQuestions) ? res.quizQuestions : []);
-                    const correctAnswers = Array.isArray(res.correctAnswers) ? res.correctAnswers : [];
-
-                    const normalized = questions.map((q, idx) => {
-                        const rawCorrect = correctAnswers[idx] ?? q.correctAnswer ?? q.correct ?? '';
-                        return {
-                            question: q.question || q.text || `السؤال ${idx + 1}`,
-                            options: [
-                                q.opt1 ?? q.options?.[0] ?? '',
-                                q.opt2 ?? q.options?.[1] ?? '',
-                                q.opt3 ?? q.options?.[2] ?? '',
-                                q.opt4 ?? q.options?.[3] ?? ''
-                            ],
-                            correctOpt: normalizeCorrectOption(rawCorrect)
-                        };
-                    });
-
-                    quizMetaCache.set(cacheKey, normalized);
-                    return normalized;
-                }
-            } catch (e) {}
-
-            return [];
-        }
-
-        function openStudentAttemptsModal(encodedKey) {
-            const key = decodeURIComponent(encodedKey);
-            const studentGroup = groupedStudentAttempts.find(item => item.key === key);
-            if (!studentGroup) return;
-
-            activeAttemptGroup = studentGroup;
-
-            document.getElementById('attemptsModalTitle').innerText =
-                `محاولات الطالب: ${studentGroup.studentName || studentGroup.nationalId} — ${studentGroup.quizTitle}`;
-
-            const tbody = document.getElementById('attemptsModalBody');
-            tbody.innerHTML = studentGroup.attempts.map((att, idx) => {
-                const isBest = att === studentGroup.bestAttempt;
-                const answersHtml = att.answers && Object.keys(att.answers).length > 0
-                    ? Object.keys(att.answers).map(qIdx =>
-                        `<span class="badge bg-secondary m-1">س${parseInt(qIdx) + 1}: ${att.answers[qIdx]}</span>`
-                      ).join('')
-                    : '<span class="text-muted">—</span>';
-
-                return `
-                    <tr class="${isBest ? 'table-success fw-bold' : ''}">
-                        <td>
-                            <button type="button"
-                                    class="btn btn-sm btn-info text-white fw-bold"
-                                    title="اضغط لعرض تقرير درجات هذه المحاولة"
-                                    onclick="openAttemptReport(${idx})">
-                                المحاولة ${att.attemptNumber} 📄
-                            </button>
-                        </td>
-                        <td><span class="badge bg-primary fs-6">${att.earnedGrades ?? att._score}</span> ${isBest ? '<span class="badge bg-success ms-1">الأعلى</span>' : ''}</td>
-                        <td>${att.percentage || '-'}</td>
-                        <td>${att.date || att.timestamp || '-'}</td>
-                        <td style="text-align: right;">${answersHtml}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            const modalEl = document.getElementById('studentAttemptsModal');
-            bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-
-        async function openAttemptReport(attemptIndex) {
-            if (!activeAttemptGroup || !activeAttemptGroup.attempts[attemptIndex]) return;
-
-            const att = activeAttemptGroup.attempts[attemptIndex];
-            const isBest = att === activeAttemptGroup.bestAttempt;
-            const studentName = att.studentName || activeAttemptGroup.studentName || '—';
-            const nationalId = att.nationalId || activeAttemptGroup.nationalId || '—';
-            const quizTitle = att.quizTitle || activeAttemptGroup.quizTitle || '—';
-            const courseName = att.courseName || activeAttemptGroup.courseName || '—';
-            const score = att.earnedGrades ?? att._score ?? 0;
-            const percentage = att.percentage ?? '—';
-            const dateStr = att.date || att.timestamp || '—';
-
-            document.getElementById('attemptReportTitle').innerText =
-                `📄 تقرير المحاولة رقم ${att.attemptNumber} — ${studentName}`;
-
-            document.getElementById('attemptReportBody').innerHTML = `
-                <div class="text-center py-4">
-                    <div class="spinner-border text-success mb-2" role="status"></div>
-                    <div class="fw-bold text-muted">⏳ جاري تحميل نص الأسئلة وتقييم الإجابات...</div>
-                </div>
-            `;
-
-            const reportModalEl = document.getElementById('attemptReportModal');
-            bootstrap.Modal.getOrCreateInstance(reportModalEl).show();
-
-            const questionsMeta = await getQuizQuestionsMeta(quizTitle, courseName);
-
-            const answersObj = (att.answers && typeof att.answers === 'object') ? att.answers : {};
-            const totalCount = Math.max(questionsMeta.length, Object.keys(answersObj).length);
-
-            let answersRowsHtml = '';
-
-            if (totalCount === 0) {
-                answersRowsHtml = '<tr><td colspan="3" class="text-muted">لا توجد تفاصيل إجابات مسجلة لهذه المحاولة.</td></tr>';
-            } else {
-                for (let i = 0; i < totalCount; i++) {
-                    const qInfo = questionsMeta[i] || {};
-                    const qText = qInfo.question || `السؤال ${i + 1}`;
-                    const rawStudentAns = answersObj[i] ?? answersObj[String(i)] ?? '';
-                    const studentOpt = normalizeCorrectOption(rawStudentAns);
-                    const optIndex = studentOpt ? (parseInt(studentOpt, 10) - 1) : -1;
-                    const studentOptText = (optIndex >= 0 && qInfo.options?.[optIndex])
-                        ? qInfo.options[optIndex]
-                        : (rawStudentAns ? String(rawStudentAns) : 'لم يُجب');
-
-                    const correctOpt = qInfo.correctOpt || '';
-                    const correctIdx = correctOpt ? (parseInt(correctOpt, 10) - 1) : -1;
-                    const correctOptText = (correctIdx >= 0 && qInfo.options?.[correctIdx])
-                        ? qInfo.options[correctIdx]
-                        : (correctOpt ? `اختيار ${correctOpt}` : '');
-
-                    let statusBadge = '<span class="badge bg-secondary">غير محدد</span>';
-                    let boxClass = 'bg-light border-secondary text-dark';
-                    let rowClass = '';
-
-                    if (studentOpt && correctOpt) {
-                        if (studentOpt === correctOpt) {
-                            statusBadge = '<span class="badge bg-success">✅ صح</span>';
-                            boxClass = 'bg-success text-white border-success fw-bold';
-                            rowClass = 'table-success';
-                        } else {
-                            statusBadge = '<span class="badge bg-danger">❌ خطأ</span>';
-                            boxClass = 'bg-danger text-white border-danger fw-bold';
-                            rowClass = 'table-danger';
-                        }
-                    } else if (studentOpt) {
-                        boxClass = 'bg-primary text-white border-primary fw-bold';
-                    }
-
-                    const choiceDisplay = studentOpt
-                        ? `<div class="d-inline-block px-3 py-2 rounded border ${boxClass}">
-                               اختيار ${studentOpt}: ${studentOptText}
-                           </div>`
-                        : `<div class="d-inline-block px-3 py-2 rounded border ${boxClass}">
-                               ${studentOptText}
-                           </div>`;
-
-                    const extraCorrectHint = (studentOpt && correctOpt && studentOpt !== correctOpt)
-                        ? `<div class="small text-success fw-bold mt-1">الإجابة الصحيحة: اختيار ${correctOpt} — ${correctOptText}</div>`
-                        : '';
-
-                    answersRowsHtml += `
-                        <tr class="${rowClass}">
-                            <td class="text-end" style="width: 45%;">
-                                <div class="fw-bold text-dark">س${i + 1}: ${qText}</div>
-                                ${extraCorrectHint}
-                            </td>
-                            <td style="width: 38%;">
-                                ${choiceDisplay}
-                            </td>
-                            <td style="width: 17%;">
-                                ${statusBadge}
-                            </td>
-                        </tr>
-                    `;
-                }
-            }
-
-            document.getElementById('attemptReportBody').innerHTML = `
-                <div id="singleAttemptPrintable">
-                    <div class="card border-0 shadow-sm mb-3">
-                        <div class="card-body bg-light rounded">
-                            <div class="row g-3">
-                                <div class="col-md-6"><strong>👨‍🎓 اسم الطالب:</strong> ${studentName}</div>
-                                <div class="col-md-6"><strong>🪪 الرقم القومي:</strong> ${nationalId}</div>
-                                <div class="col-md-6"><strong>📝 الكويز:</strong> ${quizTitle}</div>
-                                <div class="col-md-6"><strong>📚 المقرر:</strong> ${courseName}</div>
-                                <div class="col-md-4">
-                                    <strong>🔁 رقم المحاولة:</strong>
-                                    <span class="badge bg-info">المحاولة ${att.attemptNumber}</span>
-                                    ${isBest ? '<span class="badge bg-success ms-1">الأعلى</span>' : ''}
-                                </div>
-                                <div class="col-md-4">
-                                    <strong>🏆 الدرجة:</strong>
-                                    <span class="badge bg-primary fs-6">${score}</span>
-                                </div>
-                                <div class="col-md-4">
-                                    <strong>📊 النسبة:</strong>
-                                    <span class="badge ${parseFloat(percentage) >= 50 ? 'bg-success' : 'bg-secondary'}">${percentage}</span>
-                                </div>
-                                <div class="col-12"><strong>🕒 التاريخ / الوقت:</strong> ${dateStr}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <h6 class="fw-bold text-primary mb-2">📋 إجابات الطالب في هذه المحاولة:</h6>
-                    <div class="table-responsive">
-                        <table class="table table-bordered align-middle text-center mb-0">
-                            <thead class="table-dark">
-                                <tr>
-                                    <th class="text-end">السؤال</th>
-                                    <th>اختيار الطالب</th>
-                                    <th>الحالة</th>
-                                </tr>
-                            </thead>
-                            <tbody>${answersRowsHtml}</tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="d-flex justify-content-end gap-2 mt-3">
-                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="exportSingleAttemptPDF(${att.attemptNumber})">
-                        📄 تحميل التقرير PDF
-                    </button>
-                </div>
-            `;
-        }
+       ///////////////////// async function openAttemptReport(attemptIndex) {///////////////
 
         function exportSingleAttemptPDF(attemptNum) {
             const element = document.getElementById('singleAttemptPrintable');
@@ -3065,114 +2384,9 @@
             html2pdf().set(opt).from(element).save();
         }
 
-        function showQuizDetails(quizKey) {
-            const [title, course] = quizKey.split("___");
-            const quizResults = allDoctorResults.filter(r => r.quizTitle === title && r.courseName === course);
-            const isTraining = quizResults[0]?.quizType === 'training';
+      //////////////////////  function showQuizDetails(quizKey) {///////////////////////////
 
-            document.getElementById('modalQuizTitle').innerHTML = `
-                ${isTraining ? '🎯 تدريب' : '📋 اسينمنت'}: ${title} — ${course}
-                <button class="btn btn-sm btn-light text-success fw-bold ms-3 shadow-sm" onclick="showQuizStats('${title}', '${course}')">📊 تحليل الإجابات</button>
-            `;
-
-            groupedStudentAttempts = groupAttemptsByStudent(quizResults);
-
-            const tbody = document.getElementById('modalResultsBody');
-            tbody.innerHTML = groupedStudentAttempts.map(entry => {
-                const best = entry.bestAttempt;
-
-                return `
-                    <tr>
-                        <td><b>${best.studentName || entry.studentName}</b></td>
-                        <td>${best.nationalId || entry.nationalId}</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-primary fw-bold"
-                                    onclick="openStudentAttemptsModal('${encodeURIComponent(entry.key)}')">
-                                أعلى محاولة (رقم ${best.attemptNumber}) — عرض الكل (${entry.attempts.length})
-                            </button>
-                        </td>
-                        <td><span class="badge bg-primary fs-6">${best.earnedGrades ?? best._score}</span></td>
-                        <td><span class="badge ${parseFloat(best.percentage) >= 50 ? 'bg-success' : 'bg-danger'}">${best.percentage}</span></td>
-                    </tr>
-                `;
-            }).join('');
-
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('quizDetailsModal')).show();
-        }
-
-        async function exportQuizToExcelForReuse(quizTitle, courseName) {
-            try {
-                const res = await apiCall('getQuizDetailsForDoctor', {
-                    quizTitle: quizTitle,
-                    courseName: courseName
-                });
-
-                const questions = Array.isArray(res?.questions)
-                    ? res.questions
-                    : (Array.isArray(res?.quizQuestions) ? res.quizQuestions : []);
-                const correctAnswers = Array.isArray(res?.correctAnswers) ? res.correctAnswers : [];
-
-                if (!res?.success || questions.length === 0) {
-                    return alert('تعذر جلب أسئلة هذا الكويز لتصديرها.');
-                }
-
-                const sheetRows = [
-                    [
-                        "عنوان الكويز",
-                        "النوع (training / assignment)",
-                        "وقت البداية (YYYY-MM-DD HH:MM)",
-                        "وقت النهاية (YYYY-MM-DD HH:MM)",
-                        "المدة بالدقائق",
-                        "السؤال",
-                        "اختيار 1",
-                        "اختيار 2",
-                        "اختيار 3",
-                        "اختيار 4",
-                        "رقم الإجابة الصح (1-4)",
-                        "الدرجة",
-                        "عدد الاختيارات (2-4)"
-                    ]
-                ];
-
-                questions.forEach((q, idx) => {
-                    const opts = [
-                        q.opt1 ?? q.options?.[0] ?? '',
-                        q.opt2 ?? q.options?.[1] ?? '',
-                        q.opt3 ?? q.options?.[2] ?? '',
-                        q.opt4 ?? q.options?.[3] ?? ''
-                    ];
-                    const optCount = Math.max(2, Math.min(4, parseInt(q.optionsCount, 10) || (Array.isArray(q.options) ? q.options.length : (opts[3] ? 4 : (opts[2] ? 3 : 2)))));
-                    const normCorrect = normalizeCorrectOption(
-                        correctAnswers[idx] ?? q.correctAnswer ?? q.correct ?? '1'
-                    ) || '1';
-                    const grade = Number(q.grade ?? q.points ?? 1) || 1;
-
-                    sheetRows.push([
-                        `${quizTitle} (نسخة)`,
-                        res.quizType || 'training',
-                        '',
-                        '',
-                        res.durationMinutes || '',
-                        q.question || q.text || `السؤال ${idx + 1}`,
-                        opts[0],
-                        opts[1],
-                        optCount >= 3 ? opts[2] : '',
-                        optCount >= 4 ? opts[3] : '',
-                        Number(normCorrect),
-                        grade,
-                        optCount
-                    ]);
-                });
-
-                const ws = XLSX.utils.aoa_to_sheet(sheetRows);
-                const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, ws, "Quizzes");
-                const safeName = String(quizTitle || 'quiz').replace(/[\\/:*?"<>|]/g, '_');
-                XLSX.writeFile(wb, `${safeName}_اعادة_استخدام.xlsx`);
-            } catch (err) {
-                alert('حدث خطأ أثناء تجهيز ملف الكويز: ' + err.message);
-            }
-        }
+       //////////////////////// async function exportQuizToExcelForReuse(quizTitle, courseName) {////////////////////
 
         async function loadQuizIntoManualForm(quizTitle, courseName) {
             try {
@@ -3232,6 +2446,1086 @@
                 alert('تم تحميل أسئلة الكويز في نموذج الإضافة اليدوية؛ اختر المقرر والمستويات ثم اضغط رفع الكويز.');
             } catch (err) {
                 alert('حدث خطأ أثناء تحميل الكويز: ' + err.message);
+            }
+        }
+        // ============================================================
+        // النقطة 5: كويزات الدكتور + الصور + النتائج + التحليل + Excel (A–R)
+        // ============================================================
+        window.doctorWorkspaceQuizzes = new Map(); // quizId -> quizMeta
+        window.quizImgProxyCache = new Map();      // `${quizId}::${fileId}` -> dataUrl
+        window.quizStatsCharts = [];
+        window.activeMissingQuiz = null;
+        window.completeMissingFiles = new Map();
+        let completeMissingPreviewUrls_ = [];
+
+        let groupedStudentAttempts = [];
+        let activeAttemptGroup = null;
+        const quizMetaCache = new Map(); // quizId -> { quiz, questions }
+
+        function encAttr_(val) {
+            return encodeURIComponent(String(val ?? '')).replace(/'/g, '%27');
+        }
+
+        function formatPct_(val) {
+            if (val === undefined || val === null || val === '') return '—';
+            const s = String(val).trim();
+            return s.endsWith('%') ? s : `${s}%`;
+        }
+
+        function isPassingPct_(val) {
+            const num = parseFloat(String(val ?? '').replace('%', ''));
+            return !isNaN(num) && num >= 50;
+        }
+
+        function formatSubmittedDate_(val) {
+            if (!val) return '—';
+            const d = new Date(val);
+            if (!isNaN(d.getTime())) {
+                return d.toLocaleString('ar-EG');
+            }
+            return String(val);
+        }
+
+        function buildQuizImgTag_(quizId, fileId, imageUrl, altText, maxW, maxH) {
+            if (!fileId && !imageUrl) return '';
+            const cacheKey = `${quizId}::${fileId}`;
+            const cachedDataUrl = fileId ? window.quizImgProxyCache.get(cacheKey) : '';
+            const src = cachedDataUrl || imageUrl || '';
+            const w = maxW || 260;
+            const h = maxH || 180;
+            const safeAlt = escapeHtml_(altText || 'صورة');
+
+            if (!src && fileId && quizId) {
+                return `<img class="border rounded bg-white p-1 quiz-lazy-proxy-img"
+                             data-quiz-id="${escapeHtml_(quizId)}"
+                             data-file-id="${escapeHtml_(fileId)}"
+                             alt="${safeAlt}"
+                             style="max-width:${w}px; max-height:${h}px; object-fit:contain;"
+                             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">`;
+            }
+
+            return `<img src="${escapeHtml_(src)}"
+                         alt="${safeAlt}"
+                         class="border rounded bg-white p-1"
+                         loading="lazy"
+                         style="max-width:${w}px; max-height:${h}px; object-fit:contain;"
+                         data-quiz-id="${escapeHtml_(quizId || '')}"
+                         data-file-id="${escapeHtml_(fileId || '')}"
+                         onerror="handleQuizImgError_(this)">`;
+        }
+
+        async function loadQuizImageViaProxy_(imgEl, quizId, fileId) {
+            if (!imgEl || !quizId || !fileId || imgEl.dataset.proxyTried === '1') return;
+            imgEl.dataset.proxyTried = '1';
+            const cacheKey = `${quizId}::${fileId}`;
+            if (window.quizImgProxyCache.has(cacheKey)) {
+                imgEl.src = window.quizImgProxyCache.get(cacheKey);
+                return;
+            }
+            try {
+                const res = await apiCall('getQuizImage', { quizId, fileId });
+                if (res && res.success && res.dataUrl) {
+                    window.quizImgProxyCache.set(cacheKey, res.dataUrl);
+                    imgEl.src = res.dataUrl;
+                } else {
+                    imgEl.outerHTML = `<div class="small text-danger mt-1">⚠️ تعذر تحميل الصورة</div>`;
+                }
+            } catch (_) {
+                imgEl.outerHTML = `<div class="small text-danger mt-1">⚠️ تعذر تحميل الصورة</div>`;
+            }
+        }
+
+        function handleQuizImgError_(imgEl) {
+            const quizId = imgEl.getAttribute('data-quiz-id');
+            const fileId = imgEl.getAttribute('data-file-id');
+            if (quizId && fileId && imgEl.dataset.proxyTried !== '1') {
+                loadQuizImageViaProxy_(imgEl, quizId, fileId);
+            } else {
+                imgEl.outerHTML = `<div class="small text-danger mt-1">⚠️ تعذر تحميل الصورة</div>`;
+            }
+        }
+
+        function hydrateLazyQuizImages_(rootEl) {
+            const scope = rootEl || document;
+            scope.querySelectorAll('img.quiz-lazy-proxy-img').forEach(imgEl => {
+                imgEl.classList.remove('quiz-lazy-proxy-img');
+                const quizId = imgEl.getAttribute('data-quiz-id');
+                const fileId = imgEl.getAttribute('data-file-id');
+                loadQuizImageViaProxy_(imgEl, quizId, fileId);
+            });
+        }
+
+        function loadMyUploads() {
+            const container = document.getElementById('myFilesContainer');
+            container.innerHTML = '<div class="text-center text-muted p-3">جاري التحميل...</div>';
+
+            // 1) المحاضرات والملفات (كما هي بدون تعديل)
+            apiCall('fetchCoursesForDoctor', { nationalId: currentDoctor.nationalId }).then(res => {
+                if (res && res.success && res.courses.length > 0) {
+                    let html = '';
+
+                    res.courses.forEach(c => {
+                        let files = [];
+                        try {
+                            files = JSON.parse(c.fileUrl);
+                            if (!Array.isArray(files)) files = [];
+                        } catch (e) { return; }
+
+                        if (files.length === 0) return;
+
+                        let filesHtml = files.map((f) => {
+                            let isHidden = f.isHidden === true;
+                            let btnClass = isHidden ? 'btn-success' : 'btn-danger';
+                            let btnText = isHidden ? '👁️ إظهار' : '🙈 إخفاء الملف';
+
+                            let displayName = f.title;
+                            if (!displayName || displayName === "undefined") displayName = f.fileName;
+                            if (!displayName || displayName === "undefined") displayName = "ملف بدون اسم";
+
+                            let linkBtn = f.url ? `<a href="${f.url}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold ms-2">🔗 فتح</a>` : '';
+
+                            return `
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <span class="fw-bold">${escapeHtml_(displayName)}</span>
+                                        ${isHidden ? '<span class="badge bg-secondary ms-2">مخفي</span>' : ''}
+                                    </div>
+                                    <div>
+                                        ${linkBtn}
+                                        <button class="btn btn-sm ${btnClass} fw-bold ms-2" onclick="toggleFileVisibility('${c.courseName}', '${c.academicYear}', '${f.fileName || ''}', '${f.title || ''}', this)">
+                                            ${btnText}
+                                        </button>
+                                    </div>
+                                </li>
+                            `;
+                        }).join('');
+
+                        html += `
+                            <div class="card mb-3 shadow-sm border-0">
+                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="text-primary">${escapeHtml_(c.courseName)}</strong>
+                                        <span class="text-muted mx-2">|</span>
+                                        <small>${escapeHtml_(c.academicYear)}</small>
+                                        <span class="badge bg-secondary ms-2">${escapeHtml_(c.level)}</span>
+                                    </div>
+                                    <small class="text-muted">آخر تحديث: ${escapeHtml_(c.date)}</small>
+                                </div>
+                                <ul class="list-group list-group-flush">
+                                    ${filesHtml}
+                                </ul>
+                            </div>
+                        `;
+                    });
+
+                    container.innerHTML = html || '<div class="alert alert-warning text-center">لا توجد ملفات سليمة لعرضها.</div>';
+                } else {
+                    container.innerHTML = '<div class="alert alert-warning text-center">لا يوجد ملفات مرفوعة.</div>';
+                }
+            });
+
+            // 2) الكويزات من النظام الجديد (Quizzes_Index)
+            const quizzesBody = document.getElementById('myQuizzesBody');
+            if (!quizzesBody) return;
+
+            quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري التحميل...</td></tr>';
+
+            apiCall('listQuizzesForDoctor', {}).then(res => {
+                if (!res || !res.success) {
+                    const msg = res?.message || res?.error || 'تعذر تحميل الكويزات';
+                    quizzesBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">❌ ${escapeHtml_(msg)}</td></tr>`;
+                    return;
+                }
+
+                const list = Array.isArray(res.quizzes) ? res.quizzes : [];
+                window.doctorWorkspaceQuizzes.clear();
+
+                if (list.length === 0) {
+                    quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة في النظام الجديد.</td></tr>';
+                    return;
+                }
+
+                quizzesBody.innerHTML = list.map(q => {
+                    window.doctorWorkspaceQuizzes.set(q.quizId, q);
+
+                    const encId = encAttr_(q.quizId);
+                    const isHidden = q.isHidden === true;
+                    const isAssignment = q.quizType === 'assignment';
+                    const expectedArr = Array.isArray(q.expectedImages) ? q.expectedImages : [];
+                    const missingArr = Array.isArray(q.missingImages) ? q.missingImages : [];
+                    const uploadedCount = Math.max(0, expectedArr.length - missingArr.length);
+
+                    const typeBadge = isAssignment
+                        ? '<span class="badge bg-danger ms-1">Assignment</span>'
+                        : '<span class="badge bg-info text-dark ms-1">تدريب</span>';
+
+                    let imgBadge = '';
+                    if (expectedArr.length === 0) {
+                        imgBadge = '<span class="badge bg-light text-dark border ms-1">نصي</span>';
+                    } else if (missingArr.length === 0) {
+                        imgBadge = `<span class="badge bg-success-subtle text-success border border-success ms-1">✅ صور مكتملة (${expectedArr.length}/${expectedArr.length})</span>`;
+                    } else {
+                        imgBadge = `<span class="badge bg-warning-subtle text-dark border border-warning ms-1">⚠️ صور: ${uploadedCount}/${expectedArr.length} (ناقص ${missingArr.length})</span>`;
+                    }
+
+                    const levelsText = Array.isArray(q.levels) && q.levels.length > 0
+                        ? `<div class="small text-muted mt-1">${escapeHtml_(q.levels.join('، '))}</div>`
+                        : '';
+
+                    const scheduleText = isAssignment && (q.startDateTime || q.endDateTime)
+                        ? `<div class="small text-muted">📅 ${escapeHtml_(q.startDateTime)} → ${escapeHtml_(q.endDateTime)}</div>`
+                        : '';
+
+                    const folderBtn = q.quizFolderUrl
+                        ? `<a href="${escapeHtml_(q.quizFolderUrl)}" target="_blank" class="btn btn-sm btn-outline-secondary fw-bold me-1" title="فتح مجلد Drive">📁</a>`
+                        : '';
+                    const excelFileBtn = q.excelFileUrl
+                        ? `<a href="${escapeHtml_(q.excelFileUrl)}" target="_blank" class="btn btn-sm btn-outline-secondary fw-bold me-1" title="ملف Excel الأصلي">📄</a>`
+                        : '';
+                    const completeBtn = missingArr.length > 0
+                        ? `<button type="button" class="btn btn-sm btn-warning fw-bold me-1"
+                                   onclick="openCompleteImagesModal_(decodeURIComponent('${encId}'))">
+                               🖼️ استكمال (${missingArr.length})
+                           </button>`
+                        : '';
+
+                    const visBtnClass = isHidden ? 'btn-success' : 'btn-danger';
+                    const visBtnText = isHidden ? '👁️ إظهار' : '🙈 إخفاء';
+
+                    return `
+                        <tr class="${isHidden ? 'table-secondary' : ''}">
+                            <td>
+                                <div>
+                                    <b>${escapeHtml_(q.quizTitle)}</b>
+                                    <code class="small ms-1">${escapeHtml_(q.quizId)}</code>
+                                    ${typeBadge}
+                                    ${isHidden ? '<span class="badge bg-secondary ms-1">مخفي</span>' : ''}
+                                    ${imgBadge}
+                                </div>
+                                ${levelsText}
+                                ${scheduleText}
+                            </td>
+                            <td><span class="badge bg-secondary">${escapeHtml_(q.course || '—')}</span></td>
+                            <td>
+                                <span class="badge bg-success">${Number(q.totalQuestions || 0)} سؤال</span>
+                                <div class="small text-muted mt-1">${Number(q.totalGrade || 0)} درجة</div>
+                            </td>
+                            <td><small>${formatSubmittedDate_(q.createdAt)}</small></td>
+                            <td class="text-nowrap">
+                                <button type="button" class="btn btn-sm ${visBtnClass} fw-bold me-1"
+                                        onclick="toggleQuizVisibility(decodeURIComponent('${encId}'), ${isHidden}, this)">
+                                    ${visBtnText}
+                                </button>
+                                ${completeBtn}
+                                ${folderBtn}
+                                ${excelFileBtn}
+                                <button type="button" class="btn btn-sm btn-outline-success fw-bold"
+                                        onclick="exportQuizToExcelForReuse(decodeURIComponent('${encId}'))">
+                                    ⬇️ Excel (A–R)
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }).catch(() => {
+                quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">❌ حدث خطأ في الاتصال بالسيرفر.</td></tr>';
+            });
+        }
+
+        function revokeCompleteMissingUrls_() {
+            completeMissingPreviewUrls_.forEach(url => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            completeMissingPreviewUrls_ = [];
+        }
+
+        function openCompleteImagesModal_(quizId) {
+            const q = window.doctorWorkspaceQuizzes.get(quizId);
+            if (!q) return;
+
+            revokeCompleteMissingUrls_();
+            window.activeMissingQuiz = {
+                quizId: q.quizId,
+                quizTitle: q.quizTitle,
+                missingImages: Array.isArray(q.missingImages) ? q.missingImages.slice() : []
+            };
+            window.completeMissingFiles.clear();
+
+            document.getElementById('completeImagesModalTitle').innerText =
+                `🖼️ استكمال الصور المفقودة — ${q.quizTitle}`;
+            document.getElementById('completeQuizImagesInput').value = '';
+            document.getElementById('completeImagesProgressBox').classList.add('d-none');
+            const alertEl = document.getElementById('completeImagesAlert');
+            alertEl.className = 'alert d-none mt-3 mb-0';
+            alertEl.innerText = '';
+
+            const inputEl = document.getElementById('completeQuizImagesInput');
+            if (inputEl && inputEl.dataset.bound !== '1') {
+                inputEl.addEventListener('change', onCompleteQuizImagesChange_);
+                inputEl.dataset.bound = '1';
+            }
+
+            renderCompleteMissingPreview_();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('completeQuizImagesModal')).show();
+        }
+
+        function onCompleteQuizImagesChange_(e) {
+            const files = e.target && e.target.files ? Array.from(e.target.files) : [];
+            files.forEach(file => {
+                const key = normImageKey_(file.name);
+                if (key) window.completeMissingFiles.set(key, file);
+            });
+            if (e.target) e.target.value = '';
+            renderCompleteMissingPreview_();
+        }
+
+        function renderCompleteMissingPreview_() {
+            revokeCompleteMissingUrls_();
+            const active = window.activeMissingQuiz;
+            const expEl = document.getElementById('completeImagesExpectedList');
+            const prevEl = document.getElementById('completeImagesPreviewList');
+            if (!active || !expEl || !prevEl) return;
+
+            expEl.innerHTML = active.missingImages.map(key => {
+                const match = findMatchingImageFile_(key, window.completeMissingFiles);
+                if (match.file) {
+                    return `<span class="badge bg-success-subtle text-success border border-success p-2">✅ ${escapeHtml_(key)} ← ${escapeHtml_(match.file.name)}</span>`;
+                }
+                return `<span class="badge bg-danger-subtle text-danger border border-danger p-2">⚠️ مفقودة: ${escapeHtml_(key)}</span>`;
+            }).join('');
+
+            let prevHtml = '';
+            active.missingImages.forEach(key => {
+                const match = findMatchingImageFile_(key, window.completeMissingFiles);
+                if (!match.file) return;
+                const url = URL.createObjectURL(match.file);
+                completeMissingPreviewUrls_.push(url);
+                prevHtml += `
+                    <div class="border rounded p-1 text-center bg-light" style="width: 130px;">
+                        <img src="${url}" alt="${escapeHtml_(match.file.name)}" style="max-width: 115px; max-height: 85px; object-fit: contain;">
+                        <div class="small text-truncate mt-1" title="${escapeHtml_(match.file.name)}">${escapeHtml_(match.file.name)}</div>
+                    </div>`;
+            });
+            prevEl.innerHTML = prevHtml;
+        }
+
+        async function uploadMissingQuizImages_() {
+            const active = window.activeMissingQuiz;
+            if (!active || active.missingImages.length === 0) return;
+
+            const btn = document.getElementById('btnUploadMissingImages');
+            const alertEl = document.getElementById('completeImagesAlert');
+            const progBox = document.getElementById('completeImagesProgressBox');
+            const progText = document.getElementById('completeImagesProgressText');
+            const progBar = document.getElementById('completeImagesProgressBar');
+            const enableCompress = Boolean(document.getElementById('chkCompressMissingImages')?.checked);
+
+            const toUpload = [];
+            active.missingImages.forEach(expectedKey => {
+                const match = findMatchingImageFile_(expectedKey, window.completeMissingFiles);
+                if (match.file) toUpload.push({ expectedKey, file: match.file });
+            });
+
+            if (toUpload.length === 0) {
+                alertEl.className = 'alert alert-warning mt-3 mb-0 d-block';
+                alertEl.innerText = '⚠️ لم يتم العثور على صور مطابقة للقائمة الناقصة.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'جاري الرفع...';
+            progBox.classList.remove('d-none');
+            alertEl.className = 'alert d-none mt-3 mb-0';
+
+            let okCount = 0;
+            const errors = [];
+
+            for (let i = 0; i < toUpload.length; i++) {
+                const item = toUpload[i];
+                const pct = Math.round((i / toUpload.length) * 100);
+                progBar.style.width = pct + '%';
+                progBar.innerText = pct + '%';
+                progText.innerText = `رفع (${i + 1}/${toUpload.length}): ${item.file.name}`;
+
+                try {
+                    const prepared = await compressImageForUpload_(item.file, enableCompress);
+                    if (prepared.bytes > MAX_QUIZ_IMAGE_BYTES_) {
+                        throw new Error('حجم الصورة يتجاوز 5 ميجابايت حتى بعد الضغط');
+                    }
+                    const upRes = await apiCall('uploadQuizImage', {
+                        quizId: active.quizId,
+                        expectedKey: item.expectedKey,
+                        fileName: item.file.name,
+                        mimeType: prepared.mimeType,
+                        base64Data: prepared.base64Data
+                    });
+                    if (!upRes.success) throw new Error(upRes.message || upRes.error || 'فشل الرفع');
+                    okCount++;
+                    active.missingImages = Array.isArray(upRes.missingImages)
+                        ? upRes.missingImages
+                        : active.missingImages.filter(k => k !== item.expectedKey);
+                } catch (err) {
+                    errors.push(`${item.file.name}: ${err.message}`);
+                }
+            }
+
+            progBar.style.width = '100%';
+            progBar.innerText = '100%';
+            quizMetaCache.delete(active.quizId);
+
+            if (errors.length === 0) {
+                progText.innerText = `✅ تم رفع ${okCount} صورة بنجاح.`;
+                alertEl.className = 'alert alert-success mt-3 mb-0 d-block';
+                alertEl.innerText = active.missingImages.length === 0
+                    ? '✅ اكتملت جميع صور الكويز بنجاح!'
+                    : `✅ تم رفع ${okCount} صورة (لا يزال هناك ${active.missingImages.length} صورة مفقودة).`;
+            } else {
+                progText.innerText = `تم رفع ${okCount} وفشل ${errors.length}.`;
+                alertEl.className = 'alert alert-warning mt-3 mb-0 d-block';
+                alertEl.innerText = `⚠️ أخطاء أثناء الرفع: ${errors.join(' — ')}`;
+            }
+
+            renderCompleteMissingPreview_();
+            loadMyUploads();
+            btn.disabled = false;
+            btn.innerText = '🚀 رفع الصور المتطابقة';
+        }
+
+        function toggleQuizVisibility(quizId, currentHidden, btnElement) {
+            if (!quizId) return;
+            if (btnElement) {
+                btnElement.disabled = true;
+                btnElement.innerText = '...';
+            }
+
+            apiCall('toggleQuizVisibility', {
+                quizId: quizId,
+                isHidden: !Boolean(currentHidden)
+            }).then(res => {
+                if (res && res.success) {
+                    loadMyUploads();
+                } else {
+                    alert(res?.message || res?.error || 'تعذر تغيير حالة الكويز');
+                    if (btnElement) {
+                        btnElement.disabled = false;
+                        btnElement.innerText = currentHidden ? '👁️ إظهار' : '🙈 إخفاء';
+                    }
+                }
+            }).catch(() => {
+                alert('حدث خطأ في الاتصال بالسيرفر');
+                if (btnElement) {
+                    btnElement.disabled = false;
+                    btnElement.innerText = currentHidden ? '👁️ إظهار' : '🙈 إخفاء';
+                }
+            });
+        }
+
+        function loadDoctorResults() {
+            const container = document.getElementById('doctorQuizzesResultsList');
+            container.innerHTML = '<div class="text-center text-muted p-4">جاري تحميل النتائج...</div>';
+
+            apiCall('fetchQuizResultsForDoctor', {}).then(res => {
+                if (!res || !res.success) {
+                    container.innerHTML = `<div class="alert alert-danger text-center w-100">❌ ${escapeHtml_(res?.message || res?.error || 'تعذر تحميل النتائج')}</div>`;
+                    return;
+                }
+                if (!Array.isArray(res.results) || res.results.length === 0) {
+                    allDoctorResults = [];
+                    container.innerHTML = '<div class="alert alert-warning text-center w-100">لم يقم أي طالب بحل الكويزات حتى الآن.</div>';
+                    return;
+                }
+
+                allDoctorResults = res.results;
+                const quizzesMap = {};
+                allDoctorResults.forEach(r => {
+                    const qid = r.quizId || `${r.quizTitle}___${r.course || r.courseName || ''}`;
+                    if (!quizzesMap[qid]) {
+                        quizzesMap[qid] = {
+                            quizId: r.quizId || '',
+                            title: r.quizTitle || 'بدون عنوان',
+                            course: r.course || r.courseName || '—',
+                            type: r.quizType || 'training',
+                            participants: new Set(),
+                            attempts: 0
+                        };
+                    }
+                    quizzesMap[qid].participants.add(String(r.studentId || r.nationalId || ''));
+                    quizzesMap[qid].attempts++;
+                });
+
+                let html = '';
+                for (const key in quizzesMap) {
+                    const q = quizzesMap[key];
+                    const encKey = encAttr_(key);
+                    const isTraining = q.type === 'training';
+                    const color = isTraining ? 'info' : 'success';
+                    const icon = isTraining ? '🎯' : '📋';
+                    const label = isTraining ? 'تدريب' : 'اسينمنت';
+                    const participantsCount = q.participants.size;
+
+                    html += `
+                        <div class="col-md-6 col-lg-4">
+                            <div class="card shadow-sm border-0 h-100 border-end border-4 border-${color}">
+                                <div class="card-body text-center">
+                                    <span class="badge bg-${color} mb-2">${icon} ${label}</span>
+                                    <h5 class="fw-bold text-${color} mb-1">${escapeHtml_(q.title)}</h5>
+                                    ${q.quizId ? `<div class="small text-muted mb-2"><code>${escapeHtml_(q.quizId)}</code></div>` : ''}
+                                    <p class="text-muted mb-3">${escapeHtml_(q.course)}</p>
+                                    <span class="badge bg-primary mb-3 d-inline-block">${participantsCount} طالب — ${q.attempts} محاولة</span>
+                                    <button class="btn btn-outline-${color} w-100 fw-bold" onclick="showQuizDetails(decodeURIComponent('${encKey}'))">
+                                        عرض التفاصيل
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                container.innerHTML = html;
+            });
+        }
+
+        async function showQuizStats(quizId, quizTitle) {
+            const titleText = quizTitle || quizId;
+            document.getElementById('statsModalTitle').innerText = "📊 تحليل إجابات الكويز: " + titleText;
+            const container = document.getElementById('chartsContainer');
+            container.innerHTML = '<div class="col-12 text-center py-5"><h4>⏳ جاري حساب النسب وتجهيز التقرير والصور...</h4></div>';
+
+            if (Array.isArray(window.quizStatsCharts)) {
+                window.quizStatsCharts.forEach(ch => { try { ch.destroy(); } catch (_) {} });
+            }
+            window.quizStatsCharts = [];
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('statsModal')).show();
+
+            const res = await apiCall('fetchQuizResultsForDoctor', { quizId: quizId });
+            if (!res || !res.success) {
+                container.innerHTML = `<div class="col-12 text-center text-danger"><h5>❌ خطأ: ${escapeHtml_(res?.message || res?.error || 'تعذر جلب البيانات')}</h5></div>`;
+                return;
+            }
+
+            const qStats = Array.isArray(res.questionStats) ? res.questionStats : [];
+            const totalAttempts = Array.isArray(res.results) ? res.results.length : 0;
+
+            if (qStats.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center text-muted py-5"><h5>لا توجد بيانات أسئلة لعرض التحليل.</h5></div>';
+                return;
+            }
+
+            let html = '';
+            if (totalAttempts === 0) {
+                html += `<div class="col-12"><div class="alert alert-info mb-0">لا توجد محاولات مسجلة بعد — تُعرض الأسئلة وعدد الاختيارات كما هي في الكويز.</div></div>`;
+            }
+
+            qStats.forEach((stat) => {
+                const choices = Array.isArray(stat.choices) ? stat.choices : [];
+                const qImgHtml = (stat.questionImageFileId || stat.questionImageUrl)
+                    ? `<div class="mt-2">${buildQuizImgTag_(quizId, stat.questionImageFileId, stat.questionImageUrl, `س${stat.questionNo}`, 320, 190)}</div>`
+                    : '';
+
+                const optionsReportHtml = choices.map((c) => {
+                    const isCorrect = Boolean(c.isCorrect);
+                    const rowClass = isCorrect
+                        ? 'bg-success bg-opacity-10 border-success text-success fw-bold'
+                        : 'bg-light border-secondary-subtle text-dark';
+                    const cImgHtml = (c.imageFileId || c.imageUrl)
+                        ? `<div class="mt-2">${buildQuizImgTag_(quizId, c.imageFileId, c.imageUrl, `اختيار ${c.no}`, 160, 110)}</div>`
+                        : '';
+                    const cLabel = c.text ? escapeHtml_(c.text) : '<span class="text-muted">(صورة فقط)</span>';
+
+                    return `
+                        <div class="p-2 mb-2 rounded border ${rowClass}">
+                            <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                                <div>
+                                    <span>${isCorrect ? '✅' : '•'} <strong>اختيار ${c.no}:</strong> ${cLabel}</span>
+                                    ${isCorrect ? '<span class="badge bg-success ms-2">الإجابة الصحيحة</span>' : ''}
+                                </div>
+                                <div class="text-nowrap">
+                                    <span class="badge ${isCorrect ? 'bg-success' : 'bg-secondary'}">${c.pct}%</span>
+                                    <small class="text-muted ms-1">(${c.count} طالب)</small>
+                                </div>
+                            </div>
+                            ${cImgHtml}
+                            <div class="progress mt-2" style="height: 7px;">
+                                <div class="progress-bar ${isCorrect ? 'bg-success' : 'bg-primary'}"
+                                     role="progressbar"
+                                     style="width: ${c.pct}%;"
+                                     aria-valuenow="${c.pct}"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const chartDivId = `chart_q_${stat.questionNo}`;
+                html += `
+                    <div class="col-12">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span class="fw-bold text-primary">
+                                    س${stat.questionNo}: ${stat.question ? escapeHtml_(stat.question) : '<span class="text-muted">(سؤال بصورة فقط)</span>'}
+                                </span>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <span class="badge bg-success">نسبة الصح: ${stat.correctPct}% (${stat.correctCount}/${totalAttempts})</span>
+                                    <span class="badge bg-dark">الإجابات: ${stat.answeredCount} | ${choices.length} اختيارات</span>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                ${qImgHtml ? `<div class="mb-3">${qImgHtml}</div>` : ''}
+                                <div class="row g-4 align-items-center">
+                                    <div class="col-lg-7">${optionsReportHtml}</div>
+                                    <div class="col-lg-5" style="min-height: 220px;">
+                                        <canvas id="${chartDivId}" style="max-height: 240px;"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            hydrateLazyQuizImages_(container);
+
+            if (typeof Chart === 'undefined') return;
+            qStats.forEach((stat) => {
+                const canvasEl = document.getElementById(`chart_q_${stat.questionNo}`);
+                if (!canvasEl) return;
+                const choices = Array.isArray(stat.choices) ? stat.choices : [];
+                const labels = choices.map(c => `اختيار ${c.no}`);
+                const dataVals = choices.map(c => Number(c.pct || 0));
+                const counts = choices.map(c => Number(c.count || 0));
+                const bgColors = choices.map(c => c.isCorrect ? 'rgba(25, 135, 84, 0.85)' : 'rgba(13, 110, 253, 0.45)');
+                const borderColors = choices.map(c => c.isCorrect ? 'rgba(25, 135, 84, 1)' : 'rgba(13, 110, 253, 1)');
+
+                const chart = new Chart(canvasEl.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'نسبة الاختيار (%)',
+                            data: dataVals,
+                            backgroundColor: bgColors,
+                            borderColor: borderColors,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const i = ctx.dataIndex;
+                                        return `${dataVals[i]}% (${counts[i]} من ${stat.answeredCount})`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { callback: v => v + '%' }
+                            }
+                        }
+                    }
+                });
+                window.quizStatsCharts.push(chart);
+            });
+        }
+
+        function groupAttemptsByStudent(rows) {
+            const groups = new Map();
+
+            rows.forEach((row, index) => {
+                const nid = String(row.studentId || row.nationalId || row.nid || row.id || '').trim();
+                const studentName = String(row.studentName || row.name || '').trim();
+                const quizId = String(row.quizId || '').trim();
+                const quiz = String(row.quizTitle || row.quiz || '').trim();
+                const course = String(row.course || row.courseName || '').trim();
+                const stuIdentifier = nid || studentName || `unknown_${index}`;
+                const key = `${stuIdentifier}___${quizId || (quiz + '__' + course)}`;
+
+                const score = Number(row.score ?? row.earnedGrades ?? row.grade ?? 0);
+                const attemptObj = {
+                    ...row,
+                    studentId: nid,
+                    course: course,
+                    _score: isNaN(score) ? 0 : score,
+                    _rawIndex: index
+                };
+
+                if (!groups.has(key)) {
+                    groups.set(key, {
+                        key,
+                        quizId,
+                        studentId: nid,
+                        nationalId: nid,
+                        studentName,
+                        quizTitle: quiz,
+                        courseName: course,
+                        attempts: [attemptObj],
+                        bestAttempt: attemptObj
+                    });
+                } else {
+                    const entry = groups.get(key);
+                    entry.attempts.push(attemptObj);
+                    if (attemptObj._score > entry.bestAttempt._score) {
+                        entry.bestAttempt = attemptObj;
+                    }
+                }
+            });
+
+            return Array.from(groups.values()).map(entry => {
+                entry.attempts.sort((a, b) => {
+                    const tA = (a.submittedAt || a.date || a.timestamp) ? new Date(a.submittedAt || a.date || a.timestamp).getTime() : a._rawIndex;
+                    const tB = (b.submittedAt || b.date || b.timestamp) ? new Date(b.submittedAt || b.date || b.timestamp).getTime() : b._rawIndex;
+                    return tA - tB;
+                });
+                entry.attempts.forEach((att, idx) => {
+                    const explicitNum = Number(att.attemptNumber ?? att.attempt);
+                    att.attemptNumber = (!isNaN(explicitNum) && explicitNum > 0) ? explicitNum : (idx + 1);
+                });
+                return entry;
+            });
+        }
+
+        async function getQuizQuestionsMeta(quizId) {
+            if (!quizId) return [];
+            if (quizMetaCache.has(quizId)) {
+                return quizMetaCache.get(quizId).questions || [];
+            }
+
+            try {
+                const res = await apiCall('getQuizDetailsForDoctor', { quizId: quizId });
+                if (res && res.success && Array.isArray(res.questions)) {
+                    quizMetaCache.set(quizId, { quiz: res.quiz, questions: res.questions });
+                    return res.questions;
+                }
+            } catch (_) {}
+            return [];
+        }
+
+        function openStudentAttemptsModal(encodedKey) {
+            const key = decodeURIComponent(encodedKey);
+            const studentGroup = groupedStudentAttempts.find(item => item.key === key);
+            if (!studentGroup) return;
+
+            activeAttemptGroup = studentGroup;
+
+            document.getElementById('attemptsModalTitle').innerText =
+                `محاولات الطالب: ${studentGroup.studentName || studentGroup.studentId} — ${studentGroup.quizTitle}`;
+
+            const tbody = document.getElementById('attemptsModalBody');
+            tbody.innerHTML = studentGroup.attempts.map((att, idx) => {
+                const isBest = att === studentGroup.bestAttempt;
+                const ansObj = (att.answers && typeof att.answers === 'object') ? att.answers : {};
+                const qKeys = Object.keys(ansObj).sort((a, b) => Number(a) - Number(b));
+                const answersHtml = qKeys.length > 0
+                    ? qKeys.map(qNo => `<span class="badge bg-secondary m-1">س${escapeHtml_(qNo)}: ${escapeHtml_(ansObj[qNo])}</span>`).join('')
+                    : '<span class="text-muted">—</span>';
+
+                const scoreText = att.totalGrade ? `${att._score} / ${att.totalGrade}` : `${att._score}`;
+
+                return `
+                    <tr class="${isBest ? 'table-success fw-bold' : ''}">
+                        <td>
+                            <button type="button"
+                                    class="btn btn-sm btn-info text-white fw-bold"
+                                    title="اضغط لعرض تقرير درجات هذه المحاولة"
+                                    onclick="openAttemptReport(${idx})">
+                                المحاولة ${att.attemptNumber} 📄
+                            </button>
+                        </td>
+                        <td><span class="badge bg-primary fs-6">${scoreText}</span> ${isBest ? '<span class="badge bg-success ms-1">الأعلى</span>' : ''}</td>
+                        <td>${formatPct_(att.percentage)}</td>
+                        <td>${formatSubmittedDate_(att.submittedAt || att.date || att.timestamp)}</td>
+                        <td style="text-align: right;">${answersHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('studentAttemptsModal')).show();
+        }
+
+        async function openAttemptReport(attemptIndex) {
+            if (!activeAttemptGroup || !activeAttemptGroup.attempts[attemptIndex]) return;
+
+            const att = activeAttemptGroup.attempts[attemptIndex];
+            const isBest = att === activeAttemptGroup.bestAttempt;
+            const quizId = att.quizId || activeAttemptGroup.quizId || '';
+            const studentName = att.studentName || activeAttemptGroup.studentName || '—';
+            const studentId = att.studentId || activeAttemptGroup.studentId || '—';
+            const quizTitle = att.quizTitle || activeAttemptGroup.quizTitle || '—';
+            const courseName = att.course || activeAttemptGroup.courseName || '—';
+            const score = att._score ?? att.score ?? 0;
+            const totalGrade = att.totalGrade ?? '';
+            const percentage = att.percentage;
+            const dateStr = formatSubmittedDate_(att.submittedAt || att.date || att.timestamp);
+
+            document.getElementById('attemptReportTitle').innerText =
+                `📄 تقرير المحاولة رقم ${att.attemptNumber} — ${studentName}`;
+
+            const bodyEl = document.getElementById('attemptReportBody');
+            bodyEl.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-success mb-2" role="status"></div>
+                    <div class="fw-bold text-muted">⏳ جاري تحميل نص الأسئلة والصور وتقييم الإجابات...</div>
+                </div>
+            `;
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('attemptReportModal')).show();
+
+            const questionsMeta = await getQuizQuestionsMeta(quizId);
+            const answersObj = (att.answers && typeof att.answers === 'object') ? att.answers : {};
+
+            let answersRowsHtml = '';
+
+            if (questionsMeta.length === 0) {
+                answersRowsHtml = '<tr><td colspan="3" class="text-muted">تعذر جلب تفاصيل الأسئلة لهذا الكويز.</td></tr>';
+            } else {
+                questionsMeta.forEach((q) => {
+                    const qNo = Number(q.questionNo);
+                    const rawStudentAns = answersObj[String(qNo)] ?? answersObj[qNo] ?? '';
+                    const pickedNo = Number(rawStudentAns) || 0;
+                    const correctNo = Number(q.correctAnswerNo) || 0;
+                    const choices = Array.isArray(q.choices) ? q.choices : [];
+
+                    const pickedChoice = choices.find(c => Number(c.no) === pickedNo) || null;
+                    const correctChoice = choices.find(c => Number(c.no) === correctNo) || null;
+
+                    const qImgHtml = (q.questionImageFileId || q.questionImageUrl)
+                        ? `<div class="mt-2">${buildQuizImgTag_(quizId, q.questionImageFileId, q.questionImageUrl, `س${qNo}`, 240, 150)}</div>`
+                        : '';
+
+                    let statusBadge = '<span class="badge bg-secondary">لم يُجب</span>';
+                    let boxClass = 'bg-light border-secondary text-dark';
+                    let rowClass = '';
+
+                    if (pickedNo > 0 && correctNo > 0) {
+                        if (pickedNo === correctNo) {
+                            statusBadge = `<span class="badge bg-success">✅ صح (+${q.questionGrade})</span>`;
+                            boxClass = 'bg-success text-white border-success fw-bold';
+                            rowClass = 'table-success';
+                        } else {
+                            statusBadge = '<span class="badge bg-danger">❌ خطأ</span>';
+                            boxClass = 'bg-danger text-white border-danger fw-bold';
+                            rowClass = 'table-danger';
+                        }
+                    }
+
+                    const pickedImgHtml = (pickedChoice && (pickedChoice.imageFileId || pickedChoice.imageUrl))
+                        ? `<div class="mt-1">${buildQuizImgTag_(quizId, pickedChoice.imageFileId, pickedChoice.imageUrl, `اختيار ${pickedNo}`, 130, 95)}</div>`
+                        : '';
+
+                    const choiceDisplay = pickedNo > 0
+                        ? `<div class="d-inline-block px-3 py-2 rounded border ${boxClass}">
+                               اختيار ${pickedNo}: ${pickedChoice && pickedChoice.text ? escapeHtml_(pickedChoice.text) : '<span class="opacity-75">(صورة فقط)</span>'}
+                               ${pickedImgHtml}
+                           </div>`
+                        : `<div class="d-inline-block px-3 py-2 rounded border ${boxClass}">لم يُجب</div>`;
+
+                    let extraCorrectHint = '';
+                    if (pickedNo !== correctNo && correctChoice) {
+                        const corrImg = (correctChoice.imageFileId || correctChoice.imageUrl)
+                            ? `<div class="mt-1">${buildQuizImgTag_(quizId, correctChoice.imageFileId, correctChoice.imageUrl, `إجابة ${correctNo}`, 120, 85)}</div>`
+                            : '';
+                        extraCorrectHint = `
+                            <div class="small text-success fw-bold mt-2">
+                                الإجابة الصحيحة: اختيار ${correctNo} ${correctChoice.text ? `— ${escapeHtml_(correctChoice.text)}` : '(صورة فقط)'}
+                                ${corrImg}
+                            </div>`;
+                    }
+
+                    answersRowsHtml += `
+                        <tr class="${rowClass}">
+                            <td class="text-end" style="width: 46%;">
+                                <div class="fw-bold text-dark">س${qNo}: ${q.question ? escapeHtml_(q.question) : '<span class="text-muted">(سؤال بصورة فقط)</span>'}</div>
+                                ${qImgHtml}
+                                ${extraCorrectHint}
+                            </td>
+                            <td style="width: 37%;">${choiceDisplay}</td>
+                            <td style="width: 17%;">${statusBadge}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            const scoreDisplay = totalGrade ? `${score} / ${totalGrade}` : `${score}`;
+
+            bodyEl.innerHTML = `
+                <div id="singleAttemptPrintable">
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-body bg-light rounded">
+                            <div class="row g-3">
+                                <div class="col-md-6"><strong>👨‍🎓 اسم الطالب:</strong> ${escapeHtml_(studentName)}</div>
+                                <div class="col-md-6"><strong>🪪 الرقم القومي:</strong> ${escapeHtml_(studentId)}</div>
+                                <div class="col-md-6"><strong>📝 الكويز:</strong> ${escapeHtml_(quizTitle)}</div>
+                                <div class="col-md-6"><strong>📚 المقرر:</strong> ${escapeHtml_(courseName)}</div>
+                                <div class="col-md-4">
+                                    <strong>🔁 رقم المحاولة:</strong>
+                                    <span class="badge bg-info">المحاولة ${att.attemptNumber}</span>
+                                    ${isBest ? '<span class="badge bg-success ms-1">الأعلى</span>' : ''}
+                                </div>
+                                <div class="col-md-4">
+                                    <strong>🏆 الدرجة:</strong>
+                                    <span class="badge bg-primary fs-6">${scoreDisplay}</span>
+                                </div>
+                                <div class="col-md-4">
+                                    <strong>📊 النسبة:</strong>
+                                    <span class="badge ${isPassingPct_(percentage) ? 'bg-success' : 'bg-danger'}">${formatPct_(percentage)}</span>
+                                </div>
+                                <div class="col-12"><strong>🕒 التاريخ / الوقت:</strong> ${dateStr}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-primary mb-2">📋 إجابات الطالب في هذه المحاولة:</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle text-center mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th class="text-end">السؤال</th>
+                                    <th>اختيار الطالب</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>${answersRowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="exportSingleAttemptPDF(${att.attemptNumber})">
+                        📄 تحميل التقرير PDF
+                    </button>
+                </div>
+            `;
+
+            hydrateLazyQuizImages_(bodyEl);
+        }
+
+        function showQuizDetails(quizKey) {
+            const quizResults = allDoctorResults.filter(r =>
+                (r.quizId || `${r.quizTitle}___${r.course || r.courseName || ''}`) === quizKey
+            );
+            if (quizResults.length === 0) return;
+
+            const first = quizResults[0];
+            const title = first.quizTitle || 'كويز';
+            const course = first.course || first.courseName || '';
+            const quizId = first.quizId || '';
+            const isTraining = first.quizType === 'training';
+            const encQuizId = encAttr_(quizId);
+            const encTitle = encAttr_(title);
+
+            document.getElementById('modalQuizTitle').innerHTML = `
+                ${isTraining ? '🎯 تدريب' : '📋 اسينمنت'}: ${escapeHtml_(title)} — ${escapeHtml_(course)}
+                <button class="btn btn-sm btn-light text-success fw-bold ms-3 shadow-sm"
+                        onclick="showQuizStats(decodeURIComponent('${encQuizId}'), decodeURIComponent('${encTitle}'))">
+                    📊 تحليل الإجابات
+                </button>
+            `;
+
+            groupedStudentAttempts = groupAttemptsByStudent(quizResults);
+
+            const tbody = document.getElementById('modalResultsBody');
+            tbody.innerHTML = groupedStudentAttempts.map(entry => {
+                const best = entry.bestAttempt;
+                const scoreText = best.totalGrade ? `${best._score} / ${best.totalGrade}` : `${best._score}`;
+
+                return `
+                    <tr>
+                        <td><b>${escapeHtml_(best.studentName || entry.studentName)}</b></td>
+                        <td>${escapeHtml_(best.studentId || entry.studentId)}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary fw-bold"
+                                    onclick="openStudentAttemptsModal('${encAttr_(entry.key)}')">
+                                أعلى محاولة (رقم ${best.attemptNumber}) — عرض الكل (${entry.attempts.length})
+                            </button>
+                        </td>
+                        <td><span class="badge bg-primary fs-6">${scoreText}</span></td>
+                        <td><span class="badge ${isPassingPct_(best.percentage) ? 'bg-success' : 'bg-danger'}">${formatPct_(best.percentage)}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('quizDetailsModal')).show();
+        }
+
+        async function exportQuizToExcelForReuse(quizId) {
+            try {
+                const res = await apiCall('getQuizDetailsForDoctor', { quizId: quizId });
+                if (!res || !res.success || !Array.isArray(res.questions) || res.questions.length === 0) {
+                    return alert(res?.message || res?.error || 'تعذر جلب أسئلة هذا الكويز لتصديرها.');
+                }
+
+                const qMeta = res.quiz || {};
+                const headers = (typeof QUIZ_AR_HEADERS !== 'undefined' && Array.isArray(QUIZ_AR_HEADERS))
+                    ? QUIZ_AR_HEADERS
+                    : [
+                        'Quiz Title', 'Quiz Type assignment training', 'Start Date/Time', 'End Date/Time',
+                        'Duration (min)', 'Question', 'quistion Image',
+                        'Choice 1', 'choice1image', 'Choice 2', 'choice2image',
+                        'Choice 3', 'choice3image', 'Choice 4', 'choice4image',
+                        'Correct Answer No.', 'Question Grade', 'Option Count'
+                    ];
+
+                const sheetRows = [headers];
+
+                res.questions.forEach((q) => {
+                    const optionCount = [2, 3, 4].includes(Number(q.optionCount)) ? Number(q.optionCount) : 4;
+                    const choices = Array.isArray(q.choices) ? q.choices : [];
+                    const getC = (n) => {
+                        if (n > optionCount) return { text: '', img: '' };
+                        const found = choices.find(c => Number(c.no) === n);
+                        return {
+                            text: found ? String(found.text || '') : '',
+                            img: found ? String(found.imageName || '') : ''
+                        };
+                    };
+
+                    const c1 = getC(1);
+                    const c2 = getC(2);
+                    const c3 = getC(3);
+                    const c4 = getC(4);
+
+                    sheetRows.push([
+                        `${qMeta.quizTitle || 'Quiz'} (نسخة)`,
+                        qMeta.quizType || 'training',
+                        qMeta.startDateTime || '',
+                        qMeta.endDateTime || '',
+                        qMeta.durationMinutes || '',
+                        String(q.question || ''),
+                        String(q.questionImage || ''),
+                        c1.text, c1.img,
+                        c2.text, c2.img,
+                        c3.text, c3.img,
+                        c4.text, c4.img,
+                        Number(q.correctAnswerNo || 1),
+                        Number(q.questionGrade || 1),
+                        optionCount
+                    ]);
+                });
+
+                const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+                ws['!cols'] = [
+                    { wch: 22 }, { wch: 26 }, { wch: 18 }, { wch: 18 }, { wch: 14 },
+                    { wch: 36 }, { wch: 16 },
+                    { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+                    { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+                    { wch: 18 }, { wch: 15 }, { wch: 13 }
+                ];
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Quiz');
+                const safeName = String(qMeta.quizTitle || quizId).replace(/[\\/:*?"<>|]/g, '_');
+                XLSX.writeFile(wb, `${safeName}_A-R.xlsx`);
+            } catch (err) {
+                alert('حدث خطأ أثناء تجهيز ملف الكويز: ' + err.message);
             }
         }
     </script>
