@@ -1054,11 +1054,11 @@
         }
 
         /////////////////////////////////////////////////////////////////////////////
-
+        
         function imageStemKey_(name) {
-            const base = normImageKey_(name).replace(/^.*[\\/]/, '');
-            const stripped = base.replace(/\.(png|jpe?g|jfif|webp|gif|bmp)$/i, '');
-            return stripped || base;
+          const base = normImageKey_(name).replace(/^.*[\\/]/, '');
+          const stripped = base.replace(/(\.(png|jpe?g|jfif|webp|gif|bmp|tiff?|svg))+$/i, '');
+          return stripped || base;
         }
         
         function findMatchingImageFile_(expectedName, selectedMap) {
