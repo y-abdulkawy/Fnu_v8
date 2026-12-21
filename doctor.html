@@ -474,35 +474,52 @@
         let doctorCoursesData = [];
         let allDoctorResults = [];
 
+        const AUTH_TOKEN_KEY = 'fnu_auth_token';
+        
         async function apiCall(action, params) {
             try {
+                const token = sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
+                const body = { action: action, ...(params || {}) };
+                if (token && !body.token) body.token = token;
+        
                 const response = await fetch(API_URL, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'text/plain' },
-                    body: JSON.stringify({ action: action, ...(params || {}) })
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(body)
                 });
                 if (!response.ok) return { success: false, message: 'خطأ من السيرفر: ' + response.status };
-                return await response.json();
+        
+                const json = await response.json();
+                if (json && json.success === false && !json.message && json.error) {
+                    json.message = json.error;
+                }
+                return json;
             } catch (err) {
                 return { success: false, message: 'خطأ في الاتصال: ' + err.message };
             }
         }
-
+        
         function handleDoctorLogin(e) {
             e.preventDefault();
             const btn = document.getElementById('loginBtn');
             const alertDiv = document.getElementById('loginAlert');
             const nationalId = document.getElementById('docNationalId').value.trim();
-
+        
             btn.disabled = true; btn.innerText = 'جاري التحقق...'; alertDiv.className = 'd-none';
-
+        
             apiCall('loginUser', { nationalId: nationalId }).then(res => {
                 btn.disabled = false; btn.innerText = 'دخول';
-
+        
                 if (res.success && res.role === "doctor") {
+                    if (!res.token) {
+                        alertDiv.className = 'alert alert-warning mt-3 d-block';
+                        alertDiv.innerText = 'تم التحقق لكن السيرفر لم يُرجع توكين الجلسة. تأكد من نشر الإصدار v9.';
+                        return;
+                    }
                     currentDoctor = res.user;
                     localStorage.setItem('fnu_doctor_session', JSON.stringify(res.user));
-
+                    sessionStorage.setItem(AUTH_TOKEN_KEY, res.token);
+        
                     document.getElementById('loginScreen').classList.add('d-none');
                     document.getElementById('dashboardScreen').classList.remove('d-none');
                     document.getElementById('docWelcome').innerText = `مرحباً د. ${res.user.name} (${res.user.dept})`;
@@ -512,19 +529,19 @@
                     alertDiv.innerText = 'هذا الحساب مسجل كطالب وليس دكتور.';
                 } else {
                     alertDiv.className = 'alert alert-danger mt-3 d-block';
-                    alertDiv.innerText = res.message;
+                    alertDiv.innerText = res.message || 'فشل تسجيل الدخول';
                 }
             });
         }
-
+        
         function logoutDoctor() {
             currentDoctor = null;
             localStorage.removeItem('fnu_doctor_session');
+            sessionStorage.removeItem(AUTH_TOKEN_KEY);
             document.getElementById('dashboardScreen').classList.add('d-none');
             document.getElementById('loginScreen').classList.remove('d-none');
             document.getElementById('docNationalId').value = '';
         }
-
         function loadCoursesDropdown() {
             apiCall('getDoctorCourses', { nationalId: currentDoctor.nationalId }).then(res => {
                 if (res.success) {
@@ -838,95 +855,65 @@
             container.insertAdjacentHTML('beforeend', html);
         }
 
+        const QUIZ_AR_HEADERS = [
+            'Quiz Title',
+            'Quiz Type assignment training',
+            'Start Date/Time',
+            'End Date/Time',
+            'Duration (min)',
+            'Question',
+            'quistion Image',
+            'Choice 1',
+            'choice1image',
+            'Choice 2',
+            'choice2image',
+            'Choice 3',
+            'choice3image',
+            'Choice 4',
+            'choice4image',
+            'Correct Answer No.',
+            'Question Grade',
+            'Option Count'
+        ];
+        
         function downloadQuizTemplate() {
             const data = [
+                QUIZ_AR_HEADERS,
                 [
-                    "عنوان الكويز",
-                    "النوع (training / assignment)",
-                    "وقت البداية (YYYY-MM-DD HH:MM)",
-                    "وقت النهاية (YYYY-MM-DD HH:MM)",
-                    "المدة بالدقائق",
-                    "السؤال",
-                    "اختيار 1",
-                    "اختيار 2",
-                    "اختيار 3",
-                    "اختيار 4",
-                    "رقم الإجابة الصح (1-4)",
-                    "الدرجة",
-                    "عدد الاختيارات (2-4)"
-                ],
-                [
-                    "كويز 1 (تدريبي)",
-                    "training",
-                    "",
-                    "",
-                    "",
-                    "ما هو الرمز الكيميائي للماء؟",
-                    "H2O", "CO2", "O2", "NaCl",
+                    'كويز 1 (تدريبي)', 'training', '', '', '',
+                    'ما هو الرمز الكيميائي للماء؟', '',
+                    'H2O', '', 'CO2', '', 'O2', '', 'NaCl', '',
                     1, 2, 4
                 ],
                 [
-                    "كويز 1 (تدريبي)",
-                    "training",
-                    "",
-                    "",
-                    "",
-                    "الماء يتجمد عند درجة صفر مئوية؟",
-                    "صح", "خطأ", "", "",
+                    'كويز 1 (تدريبي)', 'training', '', '', '',
+                    'هل الشكل يمثل خلية بكتيرية سالبة لصبغة جرام؟', 'q2.png',
+                    'صح', '', 'خطأ', '', '', '', '', '',
                     1, 1, 2
                 ],
                 [
-                    "اسينمنت 1",
-                    "assignment",
-                    "2026-12-10 10:00",
-                    "2026-12-12 23:59",
-                    60,
-                    "وحدة قياس القوة هي؟",
-                    "النيوتن", "الجول", "الواط", "",
+                    'اسينمنت 1', 'assignment', '2026-12-25 10:00', '2026-12-26 23:59', 30,
+                    'أي من الصيغ التالية تمثل حلقة البنزين؟', 'q3.png',
+                    'المركب أ', 'q3_c1.png', '', 'q3_c2.png', '', 'q3_c3.png', '', '',
                     1, 2, 3
                 ]
             ];
+        
             const ws = XLSX.utils.aoa_to_sheet(data);
+            ws['!cols'] = [
+                { wch: 20 }, { wch: 26 }, { wch: 18 }, { wch: 18 }, { wch: 14 },
+                { wch: 36 }, { wch: 16 },
+                { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+                { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+                { wch: 18 }, { wch: 15 }, { wch: 13 }
+            ];
+        
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Quizzes");
-            XLSX.writeFile(wb, "نموذج_كويزات_واسينمنت.xlsx");
+            XLSX.utils.book_append_sheet(wb, ws, 'Quiz');
+            XLSX.writeFile(wb, 'نموذج_كويزات_بالصور_A-R.xlsx');
         }
 
-        function formatExcelDateTime(val) {
-            if (!val && val !== 0) return '';
-
-            if (typeof val === 'number') {
-                const utcDays = Math.floor(val - 25569);
-                const utcValue = utcDays * 86400;
-                const dateInfo = new Date(utcValue * 1000);
-                const fractionalDay = val - Math.floor(val) + 0.0000001;
-                let totalSeconds = Math.floor(86400 * fractionalDay);
-                const hours = Math.floor(totalSeconds / 3600);
-                totalSeconds -= hours * 3600;
-                const minutes = Math.floor(totalSeconds / 60);
-
-                const yyyy = dateInfo.getUTCFullYear();
-                const mm = String(dateInfo.getUTCMonth() + 1).padStart(2, '0');
-                const dd = String(dateInfo.getUTCDate()).padStart(2, '0');
-                const hh = String(hours).padStart(2, '0');
-                const min = String(minutes).padStart(2, '0');
-                return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-            }
-
-            let str = String(val).trim().replace('T', ' ');
-
-            let match = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{1,2})/);
-            if (match) {
-                return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}`;
-            }
-
-            match = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})\s+(\d{1,2}):(\d{1,2})/);
-            if (match) {
-                return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}`;
-            }
-
-            return str;
-        }
+        
 
         function getExcelMaxAttemptsValue() {
             const el = document.getElementById('excelMaxAttempts');
@@ -937,26 +924,308 @@
             return (!isNaN(parsed) && parsed >= 0) ? parsed : 1;
         }
 
-        function getExcelScheduleValues(row, quizType) {
+///////////////////////////////////////////
+
+
+        window.pendingExcelState = null;
+
+        const QUIZ_HEADER_ALIASES = {
+            quizTitle: ['quiztitle', 'عنوانالكويز'],
+            quizType: ['quiztype', 'quiztypeassignmenttraining', 'النوع', 'نوعالكويز'],
+            startDateTime: ['startdatetime', 'start', 'وقتالبداية', 'تاريخووقتالبداية'],
+            endDateTime: ['enddatetime', 'end', 'وقتالنهاية' , 'تاريخووقتالنهاية'],
+            durationMinutes: ['durationmin', 'duration', 'المدة', 'المدةبالدقائق'],
+            question: ['question', 'السؤال'],
+            questionImage: ['quistionimage', 'questionimage', 'qimage', 'صورةالسؤال'],
+            choice1: ['choice1', 'option1', 'اختيار1', 'الاختيار1'],
+            choice1Image: ['choice1image', 'option1image', 'c1image', 'صورةاختيار1', 'صورةالاختيار1'],
+            choice2: ['choice2', 'option2', 'اختيار2', 'الاختيار2'],
+            choice2Image: ['choice2image', 'option2image', 'c2image', 'صورةاختيار2', 'صورةالاختيار2'],
+            choice3: ['choice3', 'option3', 'اختيار3', 'الاختيار3'],
+            choice3Image: ['choice3image', 'option3image', 'c3image', 'صورةاختيار3', 'صورةالاختيار3'],
+            choice4: ['choice4', 'option4', 'اختيار4', 'الاختيار4'],
+            choice4Image: ['choice4image', 'option4image', 'c4image', 'صورةاختيار4', 'صورةالاختيار4'],
+            correctAnswerNo: ['correctanswerno', 'correctanswer', 'رقمالإجابةالصح', 'رقمالإجابةالصح14', 'الإجابةالصحيحة'],
+            questionGrade: ['questiongrade', 'grade', 'الدرجة'],
+            optionCount: ['optioncount', 'choicescount', 'عددالاختيارات', 'عددالاختيارات24']
+        };
+        
+        const QUIZ_FALLBACK_COLS = {
+            quizTitle: 0, quizType: 1, startDateTime: 2, endDateTime: 3, durationMinutes: 4,
+            question: 5, questionImage: 6,
+            choice1: 7, choice1Image: 8,
+            choice2: 9, choice2Image: 10,
+            choice3: 11, choice3Image: 12,
+            choice4: 13, choice4Image: 14,
+            correctAnswerNo: 15, questionGrade: 16, optionCount: 17
+        };
+        
+        function compactQuizHeader_(h) {
+            return String(h || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
+        }
+        
+        function buildQuizColumnMap_(headerRow) {
+            const map = {};
+            const compacted = (headerRow || []).map(compactQuizHeader_);
+            let hits = 0;
+        
+            for (const [field, aliases] of Object.entries(QUIZ_HEADER_ALIASES)) {
+                const idx = compacted.findIndex(h =>
+                    aliases.includes(h) ||
+                    (field === 'quizType' && (h.startsWith('quiztype') || h.startsWith('النوع')))
+                );
+                if (idx !== -1) {
+                    map[field] = idx;
+                    hits++;
+                }
+            }
+            return hits >= 6 ? map : { ...QUIZ_FALLBACK_COLS };
+        }
+        
+        function getQuizCell_(row, colMap, field) {
+            const idx = colMap[field];
+            if (idx === undefined || idx < 0 || !row) return '';
+            return row[idx] !== undefined && row[idx] !== null ? row[idx] : '';
+        }
+        
+        function normImageKey_(name) {
+            return String(name || '').trim().toLowerCase();
+        }
+        
+        function fileToRawBase64_(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const s = String(reader.result || '');
+                    resolve(s.includes(',') ? s.split(',')[1] : s);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        function formatExcelDateTime(val) {
+            if (!val && val !== 0) return '';
+        
+            if (val instanceof Date && !isNaN(val.getTime())) {
+                const yyyy = val.getFullYear();
+                const mm = String(val.getMonth() + 1).padStart(2, '0');
+                const dd = String(val.getDate()).padStart(2, '0');
+                const hh = String(val.getHours()).padStart(2, '0');
+                const min = String(val.getMinutes()).padStart(2, '0');
+                return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+            }
+        
+            if (typeof val === 'number') {
+                const utcDays = Math.floor(val - 25569);
+                const utcValue = utcDays * 86400;
+                const dateInfo = new Date(utcValue * 1000);
+                const fractionalDay = val - Math.floor(val) + 0.0000001;
+                let totalSeconds = Math.floor(86400 * fractionalDay);
+                const hours = Math.floor(totalSeconds / 3600);
+                totalSeconds -= hours * 3600;
+                const minutes = Math.floor(totalSeconds / 60);
+        
+                const yyyy = dateInfo.getUTCFullYear();
+                const mm = String(dateInfo.getUTCMonth() + 1).padStart(2, '0');
+                const dd = String(dateInfo.getUTCDate()).padStart(2, '0');
+                const hh = String(hours).padStart(2, '0');
+                const min = String(minutes).padStart(2, '0');
+                return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+            }
+        
+            const str = String(val).trim().replace('T', ' ');
+        
+            let match = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{1,2})/);
+            if (match) {
+                return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}`;
+            }
+        
+            match = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})\s+(\d{1,2}):(\d{1,2})/);
+            if (match) {
+                return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}`;
+            }
+        
+            return str;
+        }
+        
+        function getExcelScheduleValues(row, colMap, quizType) {
             const startInput = document.getElementById('excelStartDate')?.value || '';
             const endInput   = document.getElementById('excelEndDate')?.value || '';
-            const durInput   = document.getElementById('excelDurationMinutes')?.value || '';
-
-            const sheetStart = formatExcelDateTime(row[2]);
-            const sheetEnd   = formatExcelDateTime(row[3]);
-            const sheetDur   = parseInt(row[4], 10) || 0;
-
+            const uiDur      = parseInt(document.getElementById('excelDurationMinutes')?.value || '', 10) || 0;
+        
+            const sheetStart = formatExcelDateTime(getQuizCell_(row, colMap, 'startDateTime'));
+            const sheetEnd   = formatExcelDateTime(getQuizCell_(row, colMap, 'endDateTime'));
+            const sheetDur   = parseInt(getQuizCell_(row, colMap, 'durationMinutes'), 10) || 0;
+        
             if (quizType !== 'assignment') {
-                return { startDate: '', endDate: '', durationMinutes: 0 };
+                return {
+                    startDateTime: sheetStart ? sheetStart.replace('T', ' ') : '',
+                    endDateTime: sheetEnd ? sheetEnd.replace('T', ' ') : '',
+                    durationMinutes: sheetDur > 0 ? sheetDur : 0
+                };
             }
-
+        
+            // الأولوية لقيمة الشيت، ولو فارغة يُستخدم الحقل الموجود بالشاشة
+            const finalStart = sheetStart || startInput;
+            const finalEnd   = sheetEnd || endInput;
+            const finalDur   = sheetDur > 0 ? sheetDur : uiDur;
+        
             return {
-                startDate: startInput || sheetStart,
-                endDate: endInput || sheetEnd,
-                durationMinutes: (parseInt(durInput, 10) > 0) ? parseInt(durInput, 10) : sheetDur
+                startDateTime: finalStart ? finalStart.replace('T', ' ') : '',
+                endDateTime: finalEnd ? finalEnd.replace('T', ' ') : '',
+                durationMinutes: finalDur > 0 ? finalDur : 0
             };
         }
-
+        
+        async function parseExcelQuizFile_(file, selectedExcelType, course, selectedLevels, maxAttempts) {
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+        
+            if (rows.length < 2) throw new Error('الملف فارغ أو لا يحتوي على أسئلة.');
+        
+            const colMap = buildQuizColumnMap_(rows[0]);
+            const grouped = {};
+            const expectedImagesSet = new Set();
+            let currentQuizTitle = '';
+            let currentQuizType = selectedExcelType;
+        
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || !row.some(v => String(v ?? '').trim() !== '')) continue;
+        
+                const rowNum = i + 1;
+                const rowTitle = String(getQuizCell_(row, colMap, 'quizTitle') || '').trim();
+                if (rowTitle) currentQuizTitle = rowTitle;
+        
+                const qText = String(getQuizCell_(row, colMap, 'question') || '').trim();
+                const qImg  = String(getQuizCell_(row, colMap, 'questionImage') || '').trim();
+        
+                // تجاهل الصفوف الفارغة تماماً من الأسئلة والصور، وقبول السؤال لو كان صورة فقط
+                if (!qText && !qImg) {
+                    throw new Error(`الصف ${rowNum}: السؤال فارغ (يجب إدخال نص أو اسم صورة على الأقل).`);
+                }
+        
+                if (!currentQuizTitle) {
+                    throw new Error(`الصف ${rowNum}: لا يوجد عنوان كويز في العمود A (Quiz Title).`);
+                }
+        
+                const rawTypeCell = String(getQuizCell_(row, colMap, 'quizType') || '').trim().toLowerCase();
+                if (rawTypeCell) {
+                    currentQuizType = (rawTypeCell.includes('assign') || rawTypeCell.includes('اسينمنت') || rawTypeCell.includes('أساينمنت'))
+                        ? 'assignment'
+                        : 'training';
+                }
+        
+                if (!grouped[currentQuizTitle]) {
+                    const schedule = getExcelScheduleValues(row, colMap, currentQuizType);
+        
+                    if (currentQuizType === 'assignment') {
+                        if (!schedule.startDateTime || !schedule.endDateTime) {
+                            throw new Error(`التكليف "${currentQuizTitle}" (صف ${rowNum}) يحتاج تاريخ البداية والنهاية في الشاشة أو في العمودين C و D.`);
+                        }
+                        const startObj = new Date(schedule.startDateTime.replace(' ', 'T'));
+                        const endObj   = new Date(schedule.endDateTime.replace(' ', 'T'));
+                        if (!isNaN(startObj) && !isNaN(endObj) && startObj >= endObj) {
+                            throw new Error(`التكليف "${currentQuizTitle}": تاريخ البداية يجب أن يكون قبل تاريخ النهاية.`);
+                        }
+                    }
+        
+                    grouped[currentQuizTitle] = {
+                        quizTitle: currentQuizTitle,
+                        quizType: currentQuizType,
+                        course: course,
+                        levels: selectedLevels,
+                        startDateTime: schedule.startDateTime,
+                        endDateTime: schedule.endDateTime,
+                        durationMinutes: schedule.durationMinutes,
+                        maxAttempts: maxAttempts,
+                        showCorrectAfterSubmit: currentQuizType === 'training',
+                        questions: [],
+                        expectedImages: []
+                    };
+                }
+        
+                const choices = [1, 2, 3, 4].map(n => ({
+                    text: String(getQuizCell_(row, colMap, `choice${n}`) || '').trim(),
+                    img:  String(getQuizCell_(row, colMap, `choice${n}Image`) || '').trim()
+                }));
+        
+                const rawOptCount = parseInt(getQuizCell_(row, colMap, 'optionCount'), 10);
+                let optionCount;
+                if ([2, 3, 4].includes(rawOptCount)) {
+                    optionCount = rawOptCount;
+                } else if (choices[3].text || choices[3].img) {
+                    optionCount = 4;
+                } else if (choices[2].text || choices[2].img) {
+                    optionCount = 3;
+                } else {
+                    optionCount = 2;
+                }
+        
+                // التحقق من الاختيارات النشطة وتفريغ الزائدة عن Option Count
+                for (let c = 0; c < 4; c++) {
+                    if (c < optionCount) {
+                        if (!choices[c].text && !choices[c].img) {
+                            throw new Error(`الصف ${rowNum}: الاختيار ${c + 1} فارغ (أدخل نصاً أو اسم صورة).`);
+                        }
+                    } else {
+                        choices[c].text = '';
+                        choices[c].img = '';
+                    }
+                }
+        
+                const normCorrectStr = normalizeCorrectOption(getQuizCell_(row, colMap, 'correctAnswerNo'));
+                const correctAnswerNo = parseInt(normCorrectStr, 10);
+                if (!Number.isInteger(correctAnswerNo) || correctAnswerNo < 1 || correctAnswerNo > optionCount) {
+                    throw new Error(`الصف ${rowNum}: رقم الإجابة الصحيحة يجب أن يكون بين 1 و ${optionCount}.`);
+                }
+        
+                const rawGrade = getQuizCell_(row, colMap, 'questionGrade');
+                const parsedGrade = String(rawGrade).trim() === '' ? 1 : Number(rawGrade);
+                if (!isFinite(parsedGrade) || parsedGrade <= 0) {
+                    throw new Error(`الصف ${rowNum}: الدرجة يجب أن تكون رقماً أكبر من 0.`);
+                }
+        
+                const qObj = {
+                    question: qText,
+                    questionImage: qImg,
+                    choice1: choices[0].text, choice1Image: choices[0].img,
+                    choice2: choices[1].text, choice2Image: choices[1].img,
+                    choice3: choices[2].text, choice3Image: choices[2].img,
+                    choice4: choices[3].text, choice4Image: choices[3].img,
+                    correctAnswerNo: correctAnswerNo,
+                    questionGrade: parsedGrade,
+                    optionCount: optionCount
+                };
+        
+                [qImg, choices[0].img, choices[1].img, choices[2].img, choices[3].img]
+                    .filter(Boolean)
+                    .forEach(imgName => {
+                        const key = normImageKey_(imgName);
+                        expectedImagesSet.add(key);
+                        if (!grouped[currentQuizTitle].expectedImages.includes(key)) {
+                            grouped[currentQuizTitle].expectedImages.push(key);
+                        }
+                    });
+        
+                grouped[currentQuizTitle].questions.push(qObj);
+            }
+        
+            const quizList = Object.values(grouped);
+            if (quizList.length === 0) {
+                throw new Error('لم يتم العثور على أسئلة صالحة في الملف.');
+            }
+        
+            return {
+                file: file,
+                quizList: quizList,
+                allExpectedImages: Array.from(expectedImagesSet)
+            };
+        }
+        
         async function uploadExcelQuiz() {
             const fileInput = document.getElementById('excelQuizFile');
             const course = document.getElementById('excelQuizCourse').value;
@@ -964,11 +1233,9 @@
             const btn = document.getElementById('uploadExcelBtn');
             const maxAttempts = getExcelMaxAttemptsValue();
             const selectedExcelType = document.querySelector('.excel-quiz-type-radio:checked')?.value || 'training';
-
-            const checkboxes = document.querySelectorAll('.excel-lvl-chk:checked');
-            let selectedLevels = [];
-            checkboxes.forEach(cb => selectedLevels.push(cb.value));
-
+        
+            const selectedLevels = Array.from(document.querySelectorAll('.excel-lvl-chk:checked')).map(cb => cb.value);
+        
             if (!course || selectedLevels.length === 0) {
                 alertDiv.className = 'alert alert-warning mt-3 d-block';
                 alertDiv.innerText = '⚠️ يرجى اختيار المقرر والمستوى أولاً.';
@@ -979,151 +1246,86 @@
                 alertDiv.innerText = '⚠️ يرجى اختيار ملف الإكسيل.';
                 return;
             }
-
+        
             const file = fileInput.files[0];
-            const reader = new FileReader();
             btn.disabled = true;
-            btn.innerText = 'جاري القراءة...';
+            btn.innerText = 'جاري قراءة الملف...';
             alertDiv.className = 'd-none';
-
-            reader.onload = async function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-                    if (rows.length < 2) throw new Error("الملف فارغ أو لا يحتوي على أسئلة.");
-
-                    const groupedQuizzes = {};
-
-                    for (let i = 1; i < rows.length; i++) {
-                        const row = rows[i];
-                        if (!row || row.length === 0 || !row[5]) continue;
-
-                        const quizName = row[0] ? String(row[0]).trim() : '';
-                        if (!quizName) {
-                            throw new Error(`يوجد سؤال في الصف رقم ${i + 1} بدون اسم كويز في العمود الأول.`);
-                        }
-
-                        const rawType = row[1] ? String(row[1]).trim().toLowerCase() : selectedExcelType;
-                        const quizType = (rawType === 'assignment' || rawType === 'اسينمنت' || rawType === 'أساينمنت')
-                            ? 'assignment'
-                            : 'training';
-
-                        if (!groupedQuizzes[quizName]) {
-                            const schedule = getExcelScheduleValues(row, quizType);
-
-                            if (quizType === 'assignment' && (!schedule.startDate || !schedule.endDate)) {
-                                throw new Error(`الاسينمنت "${quizName}" (صف ${i + 1}) يجب أن يحتوي على تاريخ البداية والنهاية سواء في الشاشة أو في العمودين C و D.`);
-                            }
-
-                            groupedQuizzes[quizName] = {
-                                quizTitle: quizName,
-                                courseName: course,
-                                levels: selectedLevels,
-                                doctorName: currentDoctor.name,
-                                quizType: quizType,
-                                maxAttempts: maxAttempts,
-                                startDate: schedule.startDate,
-                                endDate: schedule.endDate,
-                                durationMinutes: schedule.durationMinutes,
-                                questions: []
-                            };
-                        }
-
-                        const opt1Val = row[6] ? String(row[6]).trim() : "";
-                        const opt2Val = row[7] ? String(row[7]).trim() : "";
-                        const opt3Val = row[8] ? String(row[8]).trim() : "";
-                        const opt4Val = row[9] ? String(row[9]).trim() : "";
-                        const rawOptCount = parseInt(row[12], 10);
-                        let optionsCount = (!isNaN(rawOptCount) && rawOptCount >= 2 && rawOptCount <= 4)
-                            ? rawOptCount
-                            : (opt4Val ? 4 : (opt3Val ? 3 : 2));
-                        let correctAns = parseInt(row[10], 10) || 1;
-                        if (correctAns > optionsCount) correctAns = 1;
-
-                        groupedQuizzes[quizName].questions.push({
-                            question: String(row[5]).trim(),
-                            opt1: opt1Val,
-                            opt2: opt2Val,
-                            opt3: optionsCount >= 3 ? opt3Val : "",
-                            opt4: optionsCount >= 4 ? opt4Val : "",
-                            optionsCount: optionsCount,
-                            correctAnswer: correctAns,
-                            grade: parseInt(row[11], 10) || 1
-                        });
-                    }
-
-                    const quizNames = Object.keys(groupedQuizzes);
-                    if (quizNames.length === 0) {
-                        throw new Error("لم يتم العثور على أسئلة صالحة في الملف.");
-                    }
-
-                    let uploadedCount = 0;
+        
+            try {
+                const parsed = await parseExcelQuizFile_(file, selectedExcelType, course, selectedLevels, maxAttempts);
+                window.pendingExcelState = parsed;
+        
+                // في النقطة 3: لو الشيت يحتوي على أسماء صور، نوقف الرفع لحين إضافة منتقي الصور في النقطة 4
+                if (parsed.allExpectedImages.length > 0) {
                     alertDiv.className = 'alert alert-info mt-3 d-block';
-
-                    for (const qTitle of quizNames) {
-                        uploadedCount++;
-                        btn.innerText = `جاري رفع (${uploadedCount}/${quizNames.length})...`;
-                        alertDiv.innerText = `⏳ جاري رفع: "${qTitle}" (${uploadedCount} من ${quizNames.length})...`;
-
-                        const res = await apiCall('submitQuizUpload', { payload: groupedQuizzes[qTitle] });
-                        if (!res.success) {
-                            throw new Error(`فشل رفع "${qTitle}": ${res.message}`);
-                        }
-                    }
-
-                    quizNames.forEach(qTitle => {
-                        const gq = groupedQuizzes[qTitle];
-                        saveUploadedQuizToLocalCache({
-                            quizTitle: gq.quizTitle,
-                            courseName: gq.courseName,
-                            questionsCount: Array.isArray(gq.questions) ? gq.questions.length : 0,
-                            date: new Date().toLocaleString('ar-EG'),
-                            doctorNationalId: currentDoctor?.nationalId || '',
-                            doctorName: currentDoctor?.name || ''
-                        });
-                    });
+                    alertDiv.innerText =
+                        `✅ تمت قراءة الملف بنجاح (${parsed.quizList.length} كويز، ` +
+                        `${parsed.allExpectedImages.length} صورة مطلوبة: ${parsed.allExpectedImages.join('، ')}). ` +
+                        `أكمل النقطة 4 لإضافة خانة رفع الصور والمعاينة قبل رفع الكويز.`;
                     btn.disabled = false;
                     btn.innerText = '🚀 رفع من الإكسيل';
-                    alertDiv.className = 'alert alert-success mt-3 d-block';
-                    alertDiv.innerText = `✅ تم رفع جميع الكويزات بنجاح! (الإجمالي: ${uploadedCount} كويز)`;
-
-                    document.getElementById('excelQuizCourse').value = '';
-                    fileInput.value = '';
-                    const maxAttemptsEl = document.getElementById('excelMaxAttempts');
-                    if (maxAttemptsEl) maxAttemptsEl.value = '1';
-                    const excelStartEl = document.getElementById('excelStartDate');
-                    const excelEndEl = document.getElementById('excelEndDate');
-                    const excelDurEl = document.getElementById('excelDurationMinutes');
-                    if (excelStartEl) excelStartEl.value = '';
-                    if (excelEndEl) excelEndEl.value = '';
-                    if (excelDurEl) excelDurEl.value = '60';
-                    const excelTrainingRadio = document.getElementById('excelTypeTraining');
-                    if (excelTrainingRadio) {
-                        excelTrainingRadio.checked = true;
-                        toggleExcelAssignmentFields();
-                    }
-                    document.getElementById('excelLevelBox').innerHTML = '<span class="text-muted small">اختر المقرر أولاً...</span>';
-
-                } catch (error) {
-                    btn.disabled = false;
-                    btn.innerText = '🚀 رفع من الإكسيل';
-                    alertDiv.className = 'alert alert-danger mt-3 d-block';
-                    alertDiv.innerText = '❌ ' + error.message;
+                    return;
                 }
-            };
-
-            reader.onerror = function() {
+        
+                // كويز نصي بدون صور: يرفع مباشرة إلى نظام Drive الجديد (initQuizWithImages)
+                const singleQuizFile = parsed.quizList.length === 1;
+                const xlsxBase64 = singleQuizFile ? await fileToRawBase64_(file) : '';
+                const uploadedSummaries = [];
+        
+                alertDiv.className = 'alert alert-info mt-3 d-block';
+        
+                for (let i = 0; i < parsed.quizList.length; i++) {
+                    const q = parsed.quizList[i];
+                    btn.innerText = `جاري رفع (${i + 1}/${parsed.quizList.length})...`;
+                    alertDiv.innerText = `⏳ جاري إنشاء مجلد الكويز "${q.quizTitle}" على Drive...`;
+        
+                    const res = await apiCall('initQuizWithImages', {
+                        ...q,
+                        xlsxFileName: singleQuizFile ? file.name : '',
+                        xlsxBase64: singleQuizFile ? xlsxBase64 : ''
+                    });
+        
+                    if (!res.success) {
+                        throw new Error(`فشل رفع "${q.quizTitle}": ${res.message || res.error || 'خطأ غير معروف'}`);
+                    }
+        
+                    uploadedSummaries.push(`${q.quizTitle} (${res.quizId})`);
+                    saveUploadedQuizToLocalCache({
+                        quizId: res.quizId,
+                        quizTitle: q.quizTitle,
+                        courseName: q.course,
+                        questionsCount: q.questions.length,
+                        date: new Date().toLocaleString('ar-EG'),
+                        doctorNationalId: currentDoctor?.nationalId || '',
+                        doctorName: currentDoctor?.name || ''
+                    });
+                }
+        
+                alertDiv.className = 'alert alert-success mt-3 d-block';
+                alertDiv.innerText = `✅ تم رفع الكويزات بنجاح وحفظها على Drive: ${uploadedSummaries.join('، ')}`;
+        
+                document.getElementById('excelQuizCourse').value = '';
+                fileInput.value = '';
+                document.getElementById('excelLevelBox').innerHTML = '<span class="text-muted small">اختر المقرر أولاً...</span>';
+                document.getElementById('excelStartDate').value = '';
+                document.getElementById('excelEndDate').value = '';
+                document.getElementById('excelDurationMinutes').value = '60';
+                const trRadio = document.getElementById('excelTypeTraining');
+                if (trRadio) {
+                    trRadio.checked = true;
+                    toggleExcelAssignmentFields();
+                }
+                window.pendingExcelState = null;
+        
+            } catch (error) {
+                alertDiv.className = 'alert alert-danger mt-3 d-block';
+                alertDiv.innerText = '❌ ' + error.message;
+            } finally {
                 btn.disabled = false;
                 btn.innerText = '🚀 رفع من الإكسيل';
-                alertDiv.className = 'alert alert-danger mt-3 d-block';
-                alertDiv.innerText = '❌ حدث خطأ أثناء قراءة الملف.';
-            };
-
-            reader.readAsArrayBuffer(file);
-        }
+            }
+        }  
 
         const DOCTOR_UPLOADED_QUIZZES_KEY = 'fnu_doctor_uploaded_quizzes_v1';
 
@@ -1664,7 +1866,6 @@
             };
             html2pdf().set(opt).from(element).save();
         }
-
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const githubApiUrl = 'https://api.github.com/repos/y-abdulkawy/fnu_chemistry_microbiology/commits?path=doctor.html&page=1&per_page=1';
@@ -1692,7 +1893,9 @@
             }
 
             const savedSession = localStorage.getItem('fnu_doctor_session');
-            if (savedSession) {
+            const savedToken = sessionStorage.getItem(AUTH_TOKEN_KEY);
+
+            if (savedSession && savedToken) {
                 try {
                     currentDoctor = JSON.parse(savedSession);
 
@@ -1701,15 +1904,22 @@
                     document.getElementById('docWelcome').innerText = `مرحباً د. ${currentDoctor.name} (${currentDoctor.dept})`;
 
                     loadCoursesDropdown();
-                } catch(e) {
+                } catch (e) {
                     localStorage.removeItem('fnu_doctor_session');
+                    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+                }
+            } else if (savedSession && !savedToken) {
+                localStorage.removeItem('fnu_doctor_session');
+                const alertDiv = document.getElementById('loginAlert');
+                if (alertDiv) {
+                    alertDiv.className = 'alert alert-info mt-3 d-block';
+                    alertDiv.innerText = 'يرجى إعادة تسجيل الدخول لتفعيل جلسة رفع الكويزات.';
                 }
             }
 
             toggleAssignmentFields();
             toggleExcelAssignmentFields();
         });
-
         function toggleAssignmentFields() {
             const maxAttemptsInput = document.getElementById('quizMaxAttempts');
             const assignmentFields = document.getElementById('assignmentFields');
