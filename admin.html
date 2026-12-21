@@ -442,6 +442,7 @@
         function logoutAdmin() {
             currentAdmin = null;
             sessionStorage.removeItem(SESSION_KEY);
+            sessionStorage.removeItem('fnu_auth_token');
             document.getElementById('dashboardScreen').classList.add('d-none');
             document.getElementById('loginScreen').classList.remove('d-none');
             document.getElementById('adminUser').value = '';
