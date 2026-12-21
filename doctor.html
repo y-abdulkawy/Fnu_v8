@@ -257,6 +257,67 @@
                                 <button type="button" class="btn btn-outline-primary fw-bold" onclick="downloadQuizTemplate()">⬇️ تحميل النموذج</button>
                                 <button type="button" class="btn btn-success fw-bold" id="uploadExcelBtn" onclick="uploadExcelQuiz()">🚀 رفع من الإكسيل</button>
                             </div>
+                            <!-- النقطة 4: رفع صور الكويز + المطابقة + المعاينة + شريط التقدم -->
+                            <div id="quizImagesSection" class="mt-3 p-3 rounded border bg-light">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <label for="excelQuizImages" class="form-label fw-bold mb-0">
+                                        🖼️ صور الأسئلة والاختيارات (اختياري للكويز النصي فقط):
+                                    </label>
+                                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input" type="checkbox" id="chkCompressQuizImages" checked>
+                                            <label class="form-check-label small" for="chkCompressQuizImages">
+                                                ضغط الصور تلقائياً قبل الرفع (حتى 1400px)
+                                            </label>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger d-none" id="btnClearQuizImages" onclick="clearSelectedQuizImages_()">
+                                            🗑️ مسح الصور
+                                        </button>
+                                    </div>
+                                </div>
+                            
+                                <input type="file" id="excelQuizImages" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+                                <div id="quizImagesHint" class="form-text">
+                                    يمكنك اختيار الصور دفعة واحدة أو على عدة دفعات (ستُجمَع تلقائياً). تتم المطابقة حسب <strong>اسم الملف الكامل بالامتداد</strong> كما هو في الإكسيل (مثل <code>q2.png</code>)، بغض النظر عن حالة الأحرف الكبيرة/الصغيرة.
+                                </div>
+                            
+                                <!-- نتيجة مطابقة الصور -->
+                                <div id="quizImageMatchBox" class="mt-3 d-none">
+                                    <div id="quizImageMatchSummary" class="mb-2 fw-bold small"></div>
+                                    <div id="quizImageMatchList" class="d-flex flex-wrap gap-2"></div>
+                                </div>
+                            
+                                <!-- معاينة الأسئلة والصور قبل الرفع -->
+                                <div id="quizPreviewCard" class="mt-3 d-none">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                        <span class="fw-bold text-primary">👁️ معاينة الأسئلة والصور قبل الرفع</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleQuizPreview" onclick="toggleQuizPreviewBody_()">
+                                            إخفاء المعاينة
+                                        </button>
+                                    </div>
+                                    <div id="quizPreviewBody" class="border rounded bg-white p-3" style="max-height: 460px; overflow-y: auto;"></div>
+                                </div>
+                            
+                                <!-- شريط التقدم أثناء الرفع -->
+                                <div id="excelUploadProgressBox" class="mt-3 d-none">
+                                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                                        <span id="excelUploadProgressText">جاري التجهيز...</span>
+                                        <span id="excelUploadProgressPct">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 22px;">
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                                             id="excelUploadProgressBar" role="progressbar" style="width: 0%;">0%</div>
+                                    </div>
+                                </div>
+                            
+                                <!-- إعادة رفع الصور الفاشلة فقط بدون تكرار الكويز -->
+                                <div id="quizRetryBox" class="alert alert-warning mt-3 mb-0 d-none">
+                                    <div id="quizRetrySummary" class="small fw-bold mb-2"></div>
+                                    <button type="button" class="btn btn-sm btn-warning fw-bold" id="btnRetryFailedImages" onclick="retryFailedQuizImages_()">
+                                        🔄 إعادة رفع الصور الفاشلة
+                                    </button>
+                                </div>
+                            </div>
                             <div id="excelAlert" class="alert d-none mt-3"></div>
                         </div>
 
@@ -1226,6 +1287,475 @@
             };
         }
         
+/////////////////////////////////////////////
+        window.selectedQuizImageFiles = window.selectedQuizImageFiles || new Map(); // imageKey -> File
+        window.lastFailedImageUploads = [];
+        let quizPreviewObjectUrls_ = [];
+        let lastFallbackExpectedImages_ = [];
+        
+        const MAX_QUIZ_IMAGE_BYTES_ = 5 * 1024 * 1024;
+        const ALLOWED_QUIZ_IMAGE_MIMES_ = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+        
+        function escapeHtml_(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
+        function formatBytesKB_(bytes) {
+            const n = Number(bytes || 0);
+            if (n < 1024) return `${n} B`;
+            if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+            return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+        }
+        
+        function revokeQuizPreviewUrls_() {
+            quizPreviewObjectUrls_.forEach(url => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            quizPreviewObjectUrls_ = [];
+        }
+        
+        function makePreviewUrl_(file) {
+            const url = URL.createObjectURL(file);
+            quizPreviewObjectUrls_.push(url);
+            return url;
+        }
+        
+        function setExcelProgress_(pct, text, isError) {
+            const box = document.getElementById('excelUploadProgressBox');
+            const bar = document.getElementById('excelUploadProgressBar');
+            const txt = document.getElementById('excelUploadProgressText');
+            const pctEl = document.getElementById('excelUploadProgressPct');
+            if (!box || !bar || !txt || !pctEl) return;
+        
+            const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+            box.classList.remove('d-none');
+            bar.style.width = clamped + '%';
+            bar.innerText = clamped + '%';
+            pctEl.innerText = clamped + '%';
+            txt.innerText = text || '';
+            bar.classList.toggle('bg-danger', Boolean(isError));
+            bar.classList.toggle('bg-success', !isError);
+            bar.classList.toggle('progress-bar-animated', !isError && clamped < 100);
+        }
+        
+        function toggleQuizPreviewBody_() {
+            const body = document.getElementById('quizPreviewBody');
+            const btn = document.getElementById('btnToggleQuizPreview');
+            if (!body || !btn) return;
+            const willHide = !body.classList.contains('d-none');
+            body.classList.toggle('d-none', willHide);
+            btn.innerText = willHide ? 'عرض المعاينة' : 'إخفاء المعاينة';
+        }
+        
+        function clearSelectedQuizImages_() {
+            window.selectedQuizImageFiles.clear();
+            const imgInput = document.getElementById('excelQuizImages');
+            if (imgInput) imgInput.value = '';
+            const clearBtn = document.getElementById('btnClearQuizImages');
+            if (clearBtn) clearBtn.classList.add('d-none');
+            renderQuizMatchAndPreview_();
+        }
+        
+        function onQuizImagesInputChange_(e) {
+            const files = e.target && e.target.files ? Array.from(e.target.files) : [];
+            for (const file of files) {
+                const key = normImageKey_(file.name);
+                if (key) window.selectedQuizImageFiles.set(key, file);
+            }
+            // تفريغ الحقل حتى يُقبل اختيار صور إضافية أو استبدال صورة بنفس الاسم في دفعة أخرى
+            if (e.target) e.target.value = '';
+        
+            const clearBtn = document.getElementById('btnClearQuizImages');
+            if (clearBtn) {
+                clearBtn.classList.toggle('d-none', window.selectedQuizImageFiles.size === 0);
+            }
+        
+            renderQuizMatchAndPreview_();
+        }
+        
+        async function extractExpectedImagesFallback_(file) {
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+            if (rows.length < 2) return [];
+        
+            const colMap = buildQuizColumnMap_(rows[0]);
+            const fields = ['questionImage', 'choice1Image', 'choice2Image', 'choice3Image', 'choice4Image'];
+            const set = new Set();
+        
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row) continue;
+                fields.forEach(f => {
+                    const val = String(getQuizCell_(row, colMap, f) || '').trim();
+                    if (val) set.add(normImageKey_(val));
+                });
+            }
+            return Array.from(set);
+        }
+        
+        async function onExcelQuizFileSelected_() {
+            const fileInput = document.getElementById('excelQuizFile');
+            const alertDiv = document.getElementById('excelAlert');
+            const retryBox = document.getElementById('quizRetryBox');
+            const progBox = document.getElementById('excelUploadProgressBox');
+        
+            window.pendingExcelState = null;
+            window.lastFailedImageUploads = [];
+            lastFallbackExpectedImages_ = [];
+            if (retryBox) retryBox.classList.add('d-none');
+            if (progBox) progBox.classList.add('d-none');
+        
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                renderQuizMatchAndPreview_();
+                return;
+            }
+        
+            const file = fileInput.files[0];
+            const selectedExcelType = document.querySelector('.excel-quiz-type-radio:checked')?.value || 'training';
+            const course = document.getElementById('excelQuizCourse')?.value || '';
+            const selectedLevels = Array.from(document.querySelectorAll('.excel-lvl-chk:checked')).map(cb => cb.value);
+            const maxAttempts = getExcelMaxAttemptsValue();
+        
+            try {
+                const parsed = await parseExcelQuizFile_(file, selectedExcelType, course, selectedLevels, maxAttempts);
+                window.pendingExcelState = parsed;
+                if (alertDiv) {
+                    alertDiv.className = 'alert alert-info mt-3 d-block';
+                    const imgCount = parsed.allExpectedImages.length;
+                    alertDiv.innerText = imgCount > 0
+                        ? `✅ تمت قراءة الملف (${parsed.quizList.length} كويز، ${imgCount} صورة مطلوبة). أرفق الصور وطابقها ثم اضغط "رفع من الإكسيل".`
+                        : `✅ تمت قراءة الملف (${parsed.quizList.length} كويز نصي بدون صور). تأكد من المعاينة ثم اضغط "رفع من الإكسيل".`;
+                }
+            } catch (err) {
+                // لو فيه خطأ مؤقت مثل عدم إدخال تاريخ البداية/النهاية للاسينمنت، نستخرج أسماء الصور للمطابقة المبدئية
+                try {
+                    lastFallbackExpectedImages_ = await extractExpectedImagesFallback_(file);
+                } catch (_) {
+                    lastFallbackExpectedImages_ = [];
+                }
+                if (alertDiv) {
+                    alertDiv.className = 'alert alert-warning mt-3 d-block';
+                    alertDiv.innerText = `⚠️ ملاحظة عند القراءة: ${err.message}`;
+                }
+            }
+        
+            renderQuizMatchAndPreview_();
+        }
+        
+        function renderQuizMatchAndPreview_() {
+            revokeQuizPreviewUrls_();
+        
+            const matchBox = document.getElementById('quizImageMatchBox');
+            const matchSummary = document.getElementById('quizImageMatchSummary');
+            const matchList = document.getElementById('quizImageMatchList');
+            const previewCard = document.getElementById('quizPreviewCard');
+            const previewBody = document.getElementById('quizPreviewBody');
+            if (!matchBox || !matchSummary || !matchList || !previewCard || !previewBody) return;
+        
+            const parsed = window.pendingExcelState;
+            const expectedImages = parsed
+                ? (parsed.allExpectedImages || [])
+                : lastFallbackExpectedImages_;
+            const selectedMap = window.selectedQuizImageFiles;
+            const expectedSet = new Set(expectedImages);
+        
+            if (expectedImages.length === 0 && selectedMap.size === 0) {
+                matchBox.classList.add('d-none');
+            } else {
+                matchBox.classList.remove('d-none');
+                let matchedCount = 0;
+                let missingCount = 0;
+                let badgesHtml = '';
+        
+                expectedImages.forEach(key => {
+                    const file = selectedMap.get(key);
+                    if (file) {
+                        matchedCount++;
+                        badgesHtml += `
+                            <span class="badge bg-success-subtle text-success border border-success p-2">
+                                ✅ ${escapeHtml_(file.name)} <small>(${formatBytesKB_(file.size)})</small>
+                            </span>`;
+                    } else {
+                        missingCount++;
+                        badgesHtml += `
+                            <span class="badge bg-danger-subtle text-danger border border-danger p-2">
+                                ⚠️ مفقودة: ${escapeHtml_(key)}
+                            </span>`;
+                    }
+                });
+        
+                let extraCount = 0;
+                for (const [key, file] of selectedMap.entries()) {
+                    if (!expectedSet.has(key)) {
+                        extraCount++;
+                        badgesHtml += `
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary p-2">
+                                ℹ️ إضافية (لن تُرفع): ${escapeHtml_(file.name)}
+                            </span>`;
+                    }
+                }
+        
+                if (expectedImages.length === 0) {
+                    matchSummary.innerHTML = `<span class="text-secondary">لا يطلب الإكسيل صوراً حالياً — لديك ${extraCount} صورة مختارة إضافية.</span>`;
+                } else if (missingCount === 0) {
+                    matchSummary.innerHTML = `<span class="text-success">✅ جميع الصور المطلوبة متطابقة وجاهزة للرفع (${matchedCount}/${expectedImages.length})${extraCount ? ` — (${extraCount} صورة إضافية سيتم تجاهلها)` : ''}.</span>`;
+                } else {
+                    matchSummary.innerHTML = `<span class="text-danger">⚠️ متطابق ${matchedCount} من ${expectedImages.length} — ينقصك ${missingCount} صورة.</span>`;
+                }
+                matchList.innerHTML = badgesHtml;
+            }
+        
+            if (!parsed || !parsed.quizList || parsed.quizList.length === 0) {
+                previewCard.classList.add('d-none');
+                previewBody.innerHTML = '';
+                return;
+            }
+        
+            previewCard.classList.remove('d-none');
+            let html = '';
+        
+            parsed.quizList.forEach(quiz => {
+                const isAssignment = quiz.quizType === 'assignment';
+                const totalGrade = quiz.questions.reduce((acc, q) => acc + Number(q.questionGrade || 0), 0);
+                const scheduleInfo = isAssignment
+                    ? `<span class="badge bg-warning text-dark">📅 ${escapeHtml_(quiz.startDateTime)} → ${escapeHtml_(quiz.endDateTime)}</span>
+                       <span class="badge bg-secondary">⏱️ ${escapeHtml_(quiz.durationMinutes)} د</span>`
+                    : '';
+        
+                html += `
+                    <div class="mb-3 border rounded overflow-hidden">
+                        <div class="p-2 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <strong class="text-success">${escapeHtml_(quiz.quizTitle)}</strong>
+                                <span class="badge ${isAssignment ? 'bg-danger' : 'bg-info'} ms-1">${isAssignment ? 'Assignment' : 'تدريب'}</span>
+                                ${scheduleInfo}
+                            </div>
+                            <div class="small text-muted">
+                                ${quiz.questions.length} سؤال | ${totalGrade} درجة | محاولات: ${quiz.maxAttempts === 0 ? 'مفتوحة' : quiz.maxAttempts}
+                            </div>
+                        </div>
+                        <div class="p-2">
+                `;
+        
+                quiz.questions.forEach((q, idx) => {
+                    const qImgKey = normImageKey_(q.questionImage);
+                    const qFile = qImgKey ? selectedMap.get(qImgKey) : null;
+                    const qImgHtml = q.questionImage
+                        ? (qFile
+                            ? `<div class="mt-2">
+                                   <img src="${makePreviewUrl_(qFile)}" alt="${escapeHtml_(q.questionImage)}"
+                                        class="border rounded bg-white p-1" style="max-width: 240px; max-height: 150px; object-fit: contain;">
+                                   <div class="small text-success">✅ ${escapeHtml_(q.questionImage)}</div>
+                               </div>`
+                            : `<div class="small text-danger mt-1">⚠️ صورة السؤال مفقودة: <code>${escapeHtml_(q.questionImage)}</code></div>`)
+                        : '';
+        
+                    let choicesHtml = '';
+                    for (let c = 1; c <= q.optionCount; c++) {
+                        const cText = q[`choice${c}`] || '';
+                        const cImgName = q[`choice${c}Image`] || '';
+                        const cFile = cImgName ? selectedMap.get(normImageKey_(cImgName)) : null;
+                        const isCorrect = Number(q.correctAnswerNo) === c;
+        
+                        const cImgHtml = cImgName
+                            ? (cFile
+                                ? `<div class="mt-1">
+                                       <img src="${makePreviewUrl_(cFile)}" alt="${escapeHtml_(cImgName)}"
+                                            class="border rounded bg-white p-1" style="max-width: 140px; max-height: 100px; object-fit: contain;">
+                                       <div class="small text-success">${escapeHtml_(cImgName)}</div>
+                                   </div>`
+                                : `<div class="small text-danger mt-1">⚠️ صورة مفقودة: <code>${escapeHtml_(cImgName)}</code></div>`)
+                            : '';
+        
+                        choicesHtml += `
+                            <div class="col-md-6">
+                                <div class="p-2 rounded border h-100 ${isCorrect ? 'border-success bg-success-subtle' : 'bg-light'}">
+                                    <div class="small fw-bold">
+                                        ${isCorrect ? '✅ ' : ''}${c}) ${cText ? escapeHtml_(cText) : '<span class="text-muted">(صورة فقط)</span>'}
+                                        ${isCorrect ? '<span class="badge bg-success ms-1">صحيحة</span>' : ''}
+                                    </div>
+                                    ${cImgHtml}
+                                </div>
+                            </div>
+                        `;
+                    }
+        
+                    html += `
+                        <div class="p-2 mb-2 border rounded bg-white">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div class="fw-bold">س${idx + 1}: ${q.question ? escapeHtml_(q.question) : '<span class="text-muted">(سؤال بصورة فقط)</span>'}</div>
+                                <span class="badge bg-dark text-nowrap">${q.questionGrade} درجة | ${q.optionCount} اختيارات</span>
+                            </div>
+                            ${qImgHtml}
+                            <div class="row g-2 mt-1">${choicesHtml}</div>
+                        </div>
+                    `;
+                });
+        
+                html += `</div></div>`;
+            });
+        
+            previewBody.innerHTML = html;
+        }
+        
+        async function compressImageForUpload_(file, enableCompress) {
+            const rawMime = String(file.type || '').toLowerCase();
+            const fallbackMime = /\.png$/i.test(file.name) ? 'image/png'
+                : /\.webp$/i.test(file.name) ? 'image/webp'
+                : /\.gif$/i.test(file.name) ? 'image/gif'
+                : 'image/jpeg';
+            const mimeType = ALLOWED_QUIZ_IMAGE_MIMES_.includes(rawMime) ? rawMime : fallbackMime;
+        
+            // الصور المتحركة GIF أو عند إيقاف الضغط أو الصور الصغيرة (<= 300KB) تُرفع كما هي
+            if (!enableCompress || mimeType === 'image/gif' || file.size <= 300 * 1024) {
+                const base64Data = await fileToRawBase64_(file);
+                return { base64Data, mimeType, bytes: file.size };
+            }
+        
+            const bitmapUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = reject;
+                    el.src = bitmapUrl;
+                });
+        
+                const MAX_DIM = 1400;
+                let { width, height } = img;
+                if (width > MAX_DIM || height > MAX_DIM) {
+                    const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+                    width = Math.max(1, Math.round(width * ratio));
+                    height = Math.max(1, Math.round(height * ratio));
+                }
+        
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+        
+                const toBlob = (type, quality) => new Promise(res => canvas.toBlob(res, type, quality));
+                let outMime = mimeType === 'image/png' ? 'image/png' : (mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg');
+                let blob = await toBlob(outMime, outMime === 'image/png' ? undefined : 0.82);
+        
+                // لو PNG ما زالت أكبر من 1.5MB، نُحوّلها لـ JPEG بخلفية بيضاء لتقليل الحجم والحفاظ على وضوح الرسومات
+                if (blob && outMime === 'image/png' && blob.size > 1.5 * 1024 * 1024) {
+                    const whiteCanvas = document.createElement('canvas');
+                    whiteCanvas.width = width;
+                    whiteCanvas.height = height;
+                    const wCtx = whiteCanvas.getContext('2d');
+                    wCtx.fillStyle = '#ffffff';
+                    wCtx.fillRect(0, 0, width, height);
+                    wCtx.drawImage(canvas, 0, 0);
+                    const jpegBlob = await new Promise(res => whiteCanvas.toBlob(res, 'image/jpeg', 0.82));
+                    if (jpegBlob && jpegBlob.size < blob.size) {
+                        blob = jpegBlob;
+                        outMime = 'image/jpeg';
+                    }
+                }
+        
+                if (!blob || blob.size >= file.size) {
+                    const base64Data = await fileToRawBase64_(file);
+                    return { base64Data, mimeType, bytes: file.size };
+                }
+        
+                const base64Data = await fileToRawBase64_(blob);
+                return { base64Data, mimeType: outMime, bytes: blob.size };
+            } catch (_) {
+                const base64Data = await fileToRawBase64_(file);
+                return { base64Data, mimeType, bytes: file.size };
+            } finally {
+                URL.revokeObjectURL(bitmapUrl);
+            }
+        }
+        
+        function updateRetryBoxUI_() {
+            const retryBox = document.getElementById('quizRetryBox');
+            const retrySummary = document.getElementById('quizRetrySummary');
+            if (!retryBox || !retrySummary) return;
+        
+            if (!window.lastFailedImageUploads || window.lastFailedImageUploads.length === 0) {
+                retryBox.classList.add('d-none');
+                return;
+            }
+        
+            retryBox.classList.remove('d-none');
+            const listText = window.lastFailedImageUploads
+                .map(x => `${escapeHtml_(x.quizTitle)}: ${escapeHtml_(x.fileName)} (${escapeHtml_(x.error)})`)
+                .join(' — ');
+            retrySummary.innerHTML = `⚠️ فشلت ${window.lastFailedImageUploads.length} صورة (تم إنشاء مجلدات الكويزات بالفعل — اضغط لإعادة رفع الصور فقط دون تكرار الكويز):<br><span class="fw-normal">${listText}</span>`;
+        }
+        
+        async function retryFailedQuizImages_() {
+            if (!window.lastFailedImageUploads.length) return;
+            const btn = document.getElementById('btnRetryFailedImages');
+            const alertDiv = document.getElementById('excelAlert');
+            const enableCompress = Boolean(document.getElementById('chkCompressQuizImages')?.checked);
+        
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'جاري إعادة الرفع...';
+            }
+        
+            const total = window.lastFailedImageUploads.length;
+            const stillFailed = [];
+        
+            for (let i = 0; i < total; i++) {
+                const item = window.lastFailedImageUploads[i];
+                setExcelProgress_((i / total) * 100, `إعادة رفع (${i + 1}/${total}): ${item.fileName}`, false);
+        
+                const file = window.selectedQuizImageFiles.get(item.imageKey);
+                if (!file) {
+                    stillFailed.push({ ...item, error: 'الملف غير موجود في قائمة الصور المختارة' });
+                    continue;
+                }
+        
+                try {
+                    const prepared = await compressImageForUpload_(file, enableCompress);
+                    if (prepared.bytes > MAX_QUIZ_IMAGE_BYTES_) {
+                        throw new Error('حجم الصورة يتجاوز 5 ميجابايت حتى بعد الضغط');
+                    }
+                    const upRes = await apiCall('uploadQuizImage', {
+                        quizId: item.quizId,
+                        fileName: file.name,
+                        mimeType: prepared.mimeType,
+                        base64Data: prepared.base64Data
+                    });
+                    if (!upRes.success) {
+                        throw new Error(upRes.message || upRes.error || 'فشل الرفع');
+                    }
+                } catch (err) {
+                    stillFailed.push({ ...item, error: err.message });
+                }
+            }
+        
+            window.lastFailedImageUploads = stillFailed;
+            updateRetryBoxUI_();
+        
+            if (stillFailed.length === 0) {
+                setExcelProgress_(100, '✅ تم رفع جميع الصور الفاشلة بنجاح.', false);
+                if (alertDiv) {
+                    alertDiv.className = 'alert alert-success mt-3 d-block';
+                    alertDiv.innerText = '✅ اكتمل رفع جميع صور الكويزات بنجاح!';
+                }
+            } else {
+                setExcelProgress_(100, `تعذر رفع ${stillFailed.length} صورة، يمكنك المحاولة مجدداً.`, true);
+            }
+        
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = '🔄 إعادة رفع الصور الفاشلة';
+            }
+        }
+        
         async function uploadExcelQuiz() {
             const fileInput = document.getElementById('excelQuizFile');
             const course = document.getElementById('excelQuizCourse').value;
@@ -1233,6 +1763,7 @@
             const btn = document.getElementById('uploadExcelBtn');
             const maxAttempts = getExcelMaxAttemptsValue();
             const selectedExcelType = document.querySelector('.excel-quiz-type-radio:checked')?.value || 'training';
+            const enableCompress = Boolean(document.getElementById('chkCompressQuizImages')?.checked);
         
             const selectedLevels = Array.from(document.querySelectorAll('.excel-lvl-chk:checked')).map(cb => cb.value);
         
@@ -1249,36 +1780,53 @@
         
             const file = fileInput.files[0];
             btn.disabled = true;
-            btn.innerText = 'جاري قراءة الملف...';
+            btn.innerText = 'جاري القراءة والمطابقة...';
             alertDiv.className = 'd-none';
+            window.lastFailedImageUploads = [];
+            updateRetryBoxUI_();
         
             try {
                 const parsed = await parseExcelQuizFile_(file, selectedExcelType, course, selectedLevels, maxAttempts);
                 window.pendingExcelState = parsed;
+                renderQuizMatchAndPreview_();
         
-                // في النقطة 3: لو الشيت يحتوي على أسماء صور، نوقف الرفع لحين إضافة منتقي الصور في النقطة 4
-                if (parsed.allExpectedImages.length > 0) {
-                    alertDiv.className = 'alert alert-info mt-3 d-block';
-                    alertDiv.innerText =
-                        `✅ تمت قراءة الملف بنجاح (${parsed.quizList.length} كويز، ` +
-                        `${parsed.allExpectedImages.length} صورة مطلوبة: ${parsed.allExpectedImages.join('، ')}). ` +
-                        `أكمل النقطة 4 لإضافة خانة رفع الصور والمعاينة قبل رفع الكويز.`;
-                    btn.disabled = false;
-                    btn.innerText = '🚀 رفع من الإكسيل';
-                    return;
+                const missingImages = parsed.allExpectedImages.filter(k => !window.selectedQuizImageFiles.has(k));
+                if (missingImages.length > 0) {
+                    const proceed = confirm(
+                        `توجد ${missingImages.length} صورة مفقودة من الملف:\n${missingImages.join('، ')}\n\nهل تريد المتابعة وإنشاء الكويزات الآن وإضافة الصور لاحقاً؟`
+                    );
+                    if (!proceed) {
+                        alertDiv.className = 'alert alert-warning mt-3 d-block';
+                        alertDiv.innerText = `⚠️ تم إيقاف الرفع لحين إضافة الصور الناقصة: ${missingImages.join('، ')}`;
+                        return;
+                    }
                 }
         
-                // كويز نصي بدون صور: يرفع مباشرة إلى نظام Drive الجديد (initQuizWithImages)
+                // حساب إجمالي الخطوات لشريط التقدم: إنشاء كل كويز + رفع كل صورة مطابقة مطلوبة لكل كويز
+                let totalImageUploads = 0;
+                parsed.quizList.forEach(q => {
+                    q.expectedImages.forEach(k => {
+                        if (window.selectedQuizImageFiles.has(k)) totalImageUploads++;
+                    });
+                });
+                const totalSteps = parsed.quizList.length + totalImageUploads;
+                let doneSteps = 0;
+        
                 const singleQuizFile = parsed.quizList.length === 1;
                 const xlsxBase64 = singleQuizFile ? await fileToRawBase64_(file) : '';
-                const uploadedSummaries = [];
+                const preparedCache = new Map(); // imageKey -> { base64Data, mimeType, bytes }
+                const createdQuizzes = [];
+                const failedUploads = [];
+                const skippedMissing = [];
         
+                setExcelProgress_(0, 'بدء إنشاء مجلدات الكويزات على Google Drive...', false);
                 alertDiv.className = 'alert alert-info mt-3 d-block';
         
                 for (let i = 0; i < parsed.quizList.length; i++) {
                     const q = parsed.quizList[i];
-                    btn.innerText = `جاري رفع (${i + 1}/${parsed.quizList.length})...`;
-                    alertDiv.innerText = `⏳ جاري إنشاء مجلد الكويز "${q.quizTitle}" على Drive...`;
+                    btn.innerText = `جاري إنشاء (${i + 1}/${parsed.quizList.length})...`;
+                    alertDiv.innerText = `⏳ جاري إنشاء الكويز "${q.quizTitle}" (${i + 1}/${parsed.quizList.length})...`;
+                    setExcelProgress_((doneSteps / totalSteps) * 100, `إنشاء الكويز: ${q.quizTitle}`, false);
         
                     const res = await apiCall('initQuizWithImages', {
                         ...q,
@@ -1287,10 +1835,17 @@
                     });
         
                     if (!res.success) {
-                        throw new Error(`فشل رفع "${q.quizTitle}": ${res.message || res.error || 'خطأ غير معروف'}`);
+                        throw new Error(`فشل إنشاء "${q.quizTitle}": ${res.message || res.error || 'خطأ غير معروف'}`);
                     }
         
-                    uploadedSummaries.push(`${q.quizTitle} (${res.quizId})`);
+                    doneSteps++;
+                    createdQuizzes.push({
+                        quizId: res.quizId,
+                        quizTitle: q.quizTitle,
+                        quizFolderUrl: res.quizFolderUrl || '',
+                        excelFileUrl: res.excelFileUrl || ''
+                    });
+        
                     saveUploadedQuizToLocalCache({
                         quizId: res.quizId,
                         quizTitle: q.quizTitle,
@@ -1300,33 +1855,122 @@
                         doctorNationalId: currentDoctor?.nationalId || '',
                         doctorName: currentDoctor?.name || ''
                     });
+        
+                    // رفع صور هذا الكويز فقط داخل مجلده على Drive
+                    for (const imgKey of q.expectedImages) {
+                        const imgFile = window.selectedQuizImageFiles.get(imgKey);
+                        if (!imgFile) {
+                            skippedMissing.push(`${q.quizTitle}: ${imgKey}`);
+                            continue;
+                        }
+        
+                        setExcelProgress_((doneSteps / totalSteps) * 100, `رفع صورة "${imgFile.name}" لكويز "${q.quizTitle}"...`, false);
+                        btn.innerText = `جاري رفع الصور (${doneSteps}/${totalSteps})...`;
+        
+                        try {
+                            let prepared = preparedCache.get(imgKey);
+                            if (!prepared) {
+                                prepared = await compressImageForUpload_(imgFile, enableCompress);
+                                if (prepared.bytes > MAX_QUIZ_IMAGE_BYTES_) {
+                                    throw new Error('حجم الصورة يتجاوز 5 ميجابايت حتى بعد الضغط');
+                                }
+                                preparedCache.set(imgKey, prepared);
+                            }
+        
+                            const upRes = await apiCall('uploadQuizImage', {
+                                quizId: res.quizId,
+                                fileName: imgFile.name,
+                                mimeType: prepared.mimeType,
+                                base64Data: prepared.base64Data
+                            });
+                            if (!upRes.success) {
+                                throw new Error(upRes.message || upRes.error || 'فشل رفع الصورة');
+                            }
+                        } catch (imgErr) {
+                            failedUploads.push({
+                                quizId: res.quizId,
+                                quizTitle: q.quizTitle,
+                                fileName: imgFile.name,
+                                imageKey: imgKey,
+                                error: imgErr.message
+                            });
+                        }
+                        doneSteps++;
+                    }
                 }
         
-                alertDiv.className = 'alert alert-success mt-3 d-block';
-                alertDiv.innerText = `✅ تم رفع الكويزات بنجاح وحفظها على Drive: ${uploadedSummaries.join('، ')}`;
+                window.lastFailedImageUploads = failedUploads;
+                updateRetryBoxUI_();
         
-                document.getElementById('excelQuizCourse').value = '';
-                fileInput.value = '';
-                document.getElementById('excelLevelBox').innerHTML = '<span class="text-muted small">اختر المقرر أولاً...</span>';
-                document.getElementById('excelStartDate').value = '';
-                document.getElementById('excelEndDate').value = '';
-                document.getElementById('excelDurationMinutes').value = '60';
-                const trRadio = document.getElementById('excelTypeTraining');
-                if (trRadio) {
-                    trRadio.checked = true;
-                    toggleExcelAssignmentFields();
+                const linksHtml = createdQuizzes.map(c => {
+                    const folderLink = c.quizFolderUrl ? `<a href="${escapeHtml_(c.quizFolderUrl)}" target="_blank" class="ms-2">📁 المجلد</a>` : '';
+                    const excelLink = c.excelFileUrl ? `<a href="${escapeHtml_(c.excelFileUrl)}" target="_blank" class="ms-2">📄 Excel</a>` : '';
+                    return `<div class="mt-1">• <strong>${escapeHtml_(c.quizTitle)}</strong> (<code>${escapeHtml_(c.quizId)}</code>)${folderLink}${excelLink}</div>`;
+                }).join('');
+        
+                if (failedUploads.length === 0 && skippedMissing.length === 0) {
+                    setExcelProgress_(100, `✅ اكتمل الرفع بنجاح (${createdQuizzes.length} كويز، ${totalImageUploads} صورة).`, false);
+                    alertDiv.className = 'alert alert-success mt-3 d-block';
+                    alertDiv.innerHTML = `<strong>✅ تم رفع جميع الكويزات والصور بنجاح!</strong>${linksHtml}`;
+        
+                    // تنظيف النموذج فقط عند اكتمال كل شيء بلا أخطاء
+                    document.getElementById('excelQuizCourse').value = '';
+                    fileInput.value = '';
+                    window.selectedQuizImageFiles.clear();
+                    const imgInput = document.getElementById('excelQuizImages');
+                    if (imgInput) imgInput.value = '';
+                    const clearBtn = document.getElementById('btnClearQuizImages');
+                    if (clearBtn) clearBtn.classList.add('d-none');
+                    document.getElementById('excelLevelBox').innerHTML = '<span class="text-muted small">اختر المقرر أولاً...</span>';
+                    document.getElementById('excelStartDate').value = '';
+                    document.getElementById('excelEndDate').value = '';
+                    document.getElementById('excelDurationMinutes').value = '60';
+                    const trRadio = document.getElementById('excelTypeTraining');
+                    if (trRadio) {
+                        trRadio.checked = true;
+                        toggleExcelAssignmentFields();
+                    }
+                    window.pendingExcelState = null;
+                    lastFallbackExpectedImages_ = [];
+                    renderQuizMatchAndPreview_();
+                } else {
+                    setExcelProgress_(100, `تم إنشاء ${createdQuizzes.length} كويز مع ملاحظات في بعض الصور.`, failedUploads.length > 0);
+                    alertDiv.className = 'alert alert-warning mt-3 d-block';
+                    const missHtml = skippedMissing.length > 0
+                        ? `<div class="mt-2 small">⚠️ صور لم تُرفع لعدم اختيارها: ${skippedMissing.map(escapeHtml_).join('، ')}</div>`
+                        : '';
+                    alertDiv.innerHTML = `<strong>⚠️ تم إنشاء الكويزات على Drive:</strong>${linksHtml}${missHtml}`;
                 }
-                window.pendingExcelState = null;
         
             } catch (error) {
+                setExcelProgress_(100, '❌ توقف الرفع بسبب خطأ.', true);
                 alertDiv.className = 'alert alert-danger mt-3 d-block';
                 alertDiv.innerText = '❌ ' + error.message;
             } finally {
                 btn.disabled = false;
                 btn.innerText = '🚀 رفع من الإكسيل';
             }
-        }  
-
+        }
+        
+        function bindQuizImageHandlers_() {
+            const excelEl = document.getElementById('excelQuizFile');
+            if (excelEl && excelEl.dataset.quizBound !== '1') {
+                excelEl.addEventListener('change', onExcelQuizFileSelected_);
+                excelEl.dataset.quizBound = '1';
+            }
+            const imgsEl = document.getElementById('excelQuizImages');
+            if (imgsEl && imgsEl.dataset.quizBound !== '1') {
+                imgsEl.addEventListener('change', onQuizImagesInputChange_);
+                imgsEl.dataset.quizBound = '1';
+            }
+        }
+        
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bindQuizImageHandlers_);
+        } else {
+            bindQuizImageHandlers_();
+        }
+       
         const DOCTOR_UPLOADED_QUIZZES_KEY = 'fnu_doctor_uploaded_quizzes_v1';
 
         function saveUploadedQuizToLocalCache(quizItem) {
