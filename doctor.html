@@ -276,9 +276,9 @@
                                     </div>
                                 </div>
                             
-                                <input type="file" id="excelQuizImages" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+                                <input type="file" id="excelQuizImages" class="form-control" accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp" multiple>
                                 <div id="quizImagesHint" class="form-text">
-                                    يمكنك اختيار الصور دفعة واحدة أو على عدة دفعات (ستُجمَع تلقائياً). تتم المطابقة حسب <strong>اسم الملف الكامل بالامتداد</strong> كما هو في الإكسيل (مثل <code>q2.png</code>)، بغض النظر عن حالة الأحرف الكبيرة/الصغيرة.
+                                    يمكنك اختيار الصور دفعة واحدة أو على عدة دفعات. تتم المطابقة بالاسم الكامل أولاً، وإذا لم يوجد تُطابق <strong>بالاسم الأساسي مع أي امتداد صورة</strong> (حتى لو كتبت الاسم في الإكسيل بدون امتداد مثل <code>q2</code>).
                                 </div>
                             
                                 <!-- نتيجة مطابقة الصور -->
@@ -1052,6 +1052,50 @@
         function normImageKey_(name) {
             return String(name || '').trim().toLowerCase();
         }
+
+        /////////////////////////////////////////////////////////////////////////////
+
+        function imageStemKey_(name) {
+            const base = normImageKey_(name).replace(/^.*[\\/]/, '');
+            const stripped = base.replace(/\.(png|jpe?g|jfif|webp|gif|bmp)$/i, '');
+            return stripped || base;
+        }
+        
+        function findMatchingImageFile_(expectedName, selectedMap) {
+            const exactKey = normImageKey_(expectedName);
+            if (!exactKey || !selectedMap || selectedMap.size === 0) {
+                return { file: null, fileKey: '', matchType: 'none', duplicates: [] };
+            }
+        
+            // 1) الأولوية للتطابق الكامل (الاسم + الامتداد)
+            const exactBase = exactKey.replace(/^.*[\\/]/, '');
+            if (selectedMap.has(exactKey)) {
+                return { file: selectedMap.get(exactKey), fileKey: exactKey, matchType: 'exact', duplicates: [] };
+            }
+            if (exactBase !== exactKey && selectedMap.has(exactBase)) {
+                return { file: selectedMap.get(exactBase), fileKey: exactBase, matchType: 'exact', duplicates: [] };
+            }
+        
+            // 2) البحث بالاسم الأساسي فقط (قبول أي امتداد صورة)
+            const targetStem = imageStemKey_(exactKey);
+            const matches = [];
+            for (const [key, file] of selectedMap.entries()) {
+                if (imageStemKey_(key) === targetStem) {
+                    matches.push({ file, fileKey: key });
+                }
+            }
+        
+            if (matches.length === 0) {
+                return { file: null, fileKey: '', matchType: 'none', duplicates: [] };
+            }
+        
+            return {
+                file: matches[0].file,
+                fileKey: matches[0].fileKey,
+                matchType: 'stem',
+                duplicates: matches.length > 1 ? matches.map(m => m.file.name) : []
+            };
+        }
         
         function fileToRawBase64_(file) {
             return new Promise((resolve, reject) => {
@@ -1448,6 +1492,20 @@
         
             renderQuizMatchAndPreview_();
         }
+//////////////////////////////////////////////////////////////////////////////////////////////////////////>>>>>
+        function detectImageMime_(file) {
+            const rawMime = String(file.type || '').toLowerCase();
+            if (rawMime.startsWith('image/')) {
+                return rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+            }
+            const name = String(file.name || '').toLowerCase();
+            if (/\.png$/.test(name)) return 'image/png';
+            if (/\.(jpe?g|jfif|jpe)$/.test(name)) return 'image/jpeg';
+            if (/\.webp$/.test(name)) return 'image/webp';
+            if (/\.gif$/.test(name)) return 'image/gif';
+            if (/\.bmp$/.test(name)) return 'image/bmp';
+            return rawMime || 'application/octet-stream';
+        }
         
         function renderQuizMatchAndPreview_() {
             revokeQuizPreviewUrls_();
@@ -1464,7 +1522,7 @@
                 ? (parsed.allExpectedImages || [])
                 : lastFallbackExpectedImages_;
             const selectedMap = window.selectedQuizImageFiles;
-            const expectedSet = new Set(expectedImages);
+            const matchedFileKeys = new Set();
         
             if (expectedImages.length === 0 && selectedMap.size === 0) {
                 matchBox.classList.add('d-none');
@@ -1472,15 +1530,26 @@
                 matchBox.classList.remove('d-none');
                 let matchedCount = 0;
                 let missingCount = 0;
+                let stemMatchedCount = 0;
                 let badgesHtml = '';
         
                 expectedImages.forEach(key => {
-                    const file = selectedMap.get(key);
-                    if (file) {
+                    const match = findMatchingImageFile_(key, selectedMap);
+                    if (match.file) {
                         matchedCount++;
+                        matchedFileKeys.add(match.fileKey);
+                        if (match.matchType === 'stem') stemMatchedCount++;
+        
+                        const note = match.matchType === 'stem'
+                            ? ` <small class="text-primary">(مطابق بالاسم مع ${escapeHtml_(key)})</small>`
+                            : '';
+                        const dupWarn = match.duplicates.length > 1
+                            ? ` <small class="text-warning-emphasis">[يوجد أكثر من امتداد: ${match.duplicates.map(escapeHtml_).join(' / ')}]</small>`
+                            : '';
+        
                         badgesHtml += `
-                            <span class="badge bg-success-subtle text-success border border-success p-2">
-                                ✅ ${escapeHtml_(file.name)} <small>(${formatBytesKB_(file.size)})</small>
+                            <span class="badge ${match.duplicates.length > 1 ? 'bg-warning-subtle text-dark border border-warning' : 'bg-success-subtle text-success border border-success'} p-2">
+                                ✅ ${escapeHtml_(match.file.name)}${note}${dupWarn} <small>(${formatBytesKB_(match.file.size)})</small>
                             </span>`;
                     } else {
                         missingCount++;
@@ -1493,7 +1562,7 @@
         
                 let extraCount = 0;
                 for (const [key, file] of selectedMap.entries()) {
-                    if (!expectedSet.has(key)) {
+                    if (!matchedFileKeys.has(key)) {
                         extraCount++;
                         badgesHtml += `
                             <span class="badge bg-secondary-subtle text-secondary border border-secondary p-2">
@@ -1502,12 +1571,13 @@
                     }
                 }
         
+                const stemHint = stemMatchedCount > 0 ? ` — منها ${stemMatchedCount} بالاسم بدون تطابق الامتداد` : '';
                 if (expectedImages.length === 0) {
                     matchSummary.innerHTML = `<span class="text-secondary">لا يطلب الإكسيل صوراً حالياً — لديك ${extraCount} صورة مختارة إضافية.</span>`;
                 } else if (missingCount === 0) {
-                    matchSummary.innerHTML = `<span class="text-success">✅ جميع الصور المطلوبة متطابقة وجاهزة للرفع (${matchedCount}/${expectedImages.length})${extraCount ? ` — (${extraCount} صورة إضافية سيتم تجاهلها)` : ''}.</span>`;
+                    matchSummary.innerHTML = `<span class="text-success">✅ جميع الصور المطلوبة متطابقة وجاهزة للرفع (${matchedCount}/${expectedImages.length})${stemHint}${extraCount ? ` — (${extraCount} صورة إضافية سيتم تجاهلها)` : ''}.</span>`;
                 } else {
-                    matchSummary.innerHTML = `<span class="text-danger">⚠️ متطابق ${matchedCount} من ${expectedImages.length} — ينقصك ${missingCount} صورة.</span>`;
+                    matchSummary.innerHTML = `<span class="text-danger">⚠️ متطابق ${matchedCount} من ${expectedImages.length}${stemHint} — ينقصك ${missingCount} صورة.</span>`;
                 }
                 matchList.innerHTML = badgesHtml;
             }
@@ -1545,14 +1615,16 @@
                 `;
         
                 quiz.questions.forEach((q, idx) => {
-                    const qImgKey = normImageKey_(q.questionImage);
-                    const qFile = qImgKey ? selectedMap.get(qImgKey) : null;
+                    const qMatch = q.questionImage ? findMatchingImageFile_(q.questionImage, selectedMap) : null;
                     const qImgHtml = q.questionImage
-                        ? (qFile
+                        ? (qMatch && qMatch.file
                             ? `<div class="mt-2">
-                                   <img src="${makePreviewUrl_(qFile)}" alt="${escapeHtml_(q.questionImage)}"
+                                   <img src="${makePreviewUrl_(qMatch.file)}" alt="${escapeHtml_(qMatch.file.name)}"
                                         class="border rounded bg-white p-1" style="max-width: 240px; max-height: 150px; object-fit: contain;">
-                                   <div class="small text-success">✅ ${escapeHtml_(q.questionImage)}</div>
+                                   <div class="small text-success">
+                                       ✅ ${escapeHtml_(qMatch.file.name)}
+                                       ${qMatch.matchType === 'stem' ? `<span class="text-primary">(تطابق بالاسم مع ${escapeHtml_(q.questionImage)})</span>` : ''}
+                                   </div>
                                </div>`
                             : `<div class="small text-danger mt-1">⚠️ صورة السؤال مفقودة: <code>${escapeHtml_(q.questionImage)}</code></div>`)
                         : '';
@@ -1561,15 +1633,18 @@
                     for (let c = 1; c <= q.optionCount; c++) {
                         const cText = q[`choice${c}`] || '';
                         const cImgName = q[`choice${c}Image`] || '';
-                        const cFile = cImgName ? selectedMap.get(normImageKey_(cImgName)) : null;
+                        const cMatch = cImgName ? findMatchingImageFile_(cImgName, selectedMap) : null;
                         const isCorrect = Number(q.correctAnswerNo) === c;
         
                         const cImgHtml = cImgName
-                            ? (cFile
+                            ? (cMatch && cMatch.file
                                 ? `<div class="mt-1">
-                                       <img src="${makePreviewUrl_(cFile)}" alt="${escapeHtml_(cImgName)}"
+                                       <img src="${makePreviewUrl_(cMatch.file)}" alt="${escapeHtml_(cMatch.file.name)}"
                                             class="border rounded bg-white p-1" style="max-width: 140px; max-height: 100px; object-fit: contain;">
-                                       <div class="small text-success">${escapeHtml_(cImgName)}</div>
+                                       <div class="small text-success">
+                                           ${escapeHtml_(cMatch.file.name)}
+                                           ${cMatch.matchType === 'stem' ? `<span class="text-primary">(بدلاً من ${escapeHtml_(cImgName)})</span>` : ''}
+                                       </div>
                                    </div>`
                                 : `<div class="small text-danger mt-1">⚠️ صورة مفقودة: <code>${escapeHtml_(cImgName)}</code></div>`)
                             : '';
@@ -1606,15 +1681,10 @@
         }
         
         async function compressImageForUpload_(file, enableCompress) {
-            const rawMime = String(file.type || '').toLowerCase();
-            const fallbackMime = /\.png$/i.test(file.name) ? 'image/png'
-                : /\.webp$/i.test(file.name) ? 'image/webp'
-                : /\.gif$/i.test(file.name) ? 'image/gif'
-                : 'image/jpeg';
-            const mimeType = ALLOWED_QUIZ_IMAGE_MIMES_.includes(rawMime) ? rawMime : fallbackMime;
+            const mimeType = detectImageMime_(file);
+            const isServerAllowed = ALLOWED_QUIZ_IMAGE_MIMES_.includes(mimeType);
         
-            // الصور المتحركة GIF أو عند إيقاف الضغط أو الصور الصغيرة (<= 300KB) تُرفع كما هي
-            if (!enableCompress || mimeType === 'image/gif' || file.size <= 300 * 1024) {
+            if (isServerAllowed && (!enableCompress || mimeType === 'image/gif' || file.size <= 300 * 1024)) {
                 const base64Data = await fileToRawBase64_(file);
                 return { base64Data, mimeType, bytes: file.size };
             }
@@ -1640,13 +1710,20 @@
                 canvas.width = width;
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
+        
+                let outMime = isServerAllowed
+                    ? (mimeType === 'image/png' ? 'image/png' : (mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg'))
+                    : 'image/jpeg';
+        
+                if (outMime === 'image/jpeg') {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                }
                 ctx.drawImage(img, 0, 0, width, height);
         
                 const toBlob = (type, quality) => new Promise(res => canvas.toBlob(res, type, quality));
-                let outMime = mimeType === 'image/png' ? 'image/png' : (mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg');
                 let blob = await toBlob(outMime, outMime === 'image/png' ? undefined : 0.82);
         
-                // لو PNG ما زالت أكبر من 1.5MB، نُحوّلها لـ JPEG بخلفية بيضاء لتقليل الحجم والحفاظ على وضوح الرسومات
                 if (blob && outMime === 'image/png' && blob.size > 1.5 * 1024 * 1024) {
                     const whiteCanvas = document.createElement('canvas');
                     whiteCanvas.width = width;
@@ -1662,21 +1739,27 @@
                     }
                 }
         
-                if (!blob || blob.size >= file.size) {
+                if (isServerAllowed && (!blob || blob.size >= file.size)) {
                     const base64Data = await fileToRawBase64_(file);
                     return { base64Data, mimeType, bytes: file.size };
+                }
+                if (!blob) {
+                    throw new Error('تعذر تحويل صيغة الصورة إلى صيغة مدعومة (PNG/JPG/WebP/GIF).');
                 }
         
                 const base64Data = await fileToRawBase64_(blob);
                 return { base64Data, mimeType: outMime, bytes: blob.size };
             } catch (_) {
+                if (!isServerAllowed) {
+                    throw new Error('تعذر قراءة هذه الصيغة؛ يرجى حفظ الصورة كـ PNG أو JPG أو WebP أو GIF.');
+                }
                 const base64Data = await fileToRawBase64_(file);
                 return { base64Data, mimeType, bytes: file.size };
             } finally {
                 URL.revokeObjectURL(bitmapUrl);
             }
         }
-        
+///////////////////////////////////////////////////////////////////<<<<<
         function updateRetryBoxUI_() {
             const retryBox = document.getElementById('quizRetryBox');
             const retrySummary = document.getElementById('quizRetrySummary');
@@ -1692,8 +1775,8 @@
                 .map(x => `${escapeHtml_(x.quizTitle)}: ${escapeHtml_(x.fileName)} (${escapeHtml_(x.error)})`)
                 .join(' — ');
             retrySummary.innerHTML = `⚠️ فشلت ${window.lastFailedImageUploads.length} صورة (تم إنشاء مجلدات الكويزات بالفعل — اضغط لإعادة رفع الصور فقط دون تكرار الكويز):<br><span class="fw-normal">${listText}</span>`;
-        }
-        
+        }    
+        /////////////////////////////////////////////////////////////
         async function retryFailedQuizImages_() {
             if (!window.lastFailedImageUploads.length) return;
             const btn = document.getElementById('btnRetryFailedImages');
@@ -1712,7 +1795,11 @@
                 const item = window.lastFailedImageUploads[i];
                 setExcelProgress_((i / total) * 100, `إعادة رفع (${i + 1}/${total}): ${item.fileName}`, false);
         
-                const file = window.selectedQuizImageFiles.get(item.imageKey);
+                const match = (item.fileKey && window.selectedQuizImageFiles.has(item.fileKey))
+                    ? { file: window.selectedQuizImageFiles.get(item.fileKey), fileKey: item.fileKey }
+                    : findMatchingImageFile_(item.expectedKey || item.imageKey, window.selectedQuizImageFiles);
+                const file = match.file;
+        
                 if (!file) {
                     stillFailed.push({ ...item, error: 'الملف غير موجود في قائمة الصور المختارة' });
                     continue;
@@ -1725,6 +1812,7 @@
                     }
                     const upRes = await apiCall('uploadQuizImage', {
                         quizId: item.quizId,
+                        expectedKey: item.expectedKey || item.imageKey,
                         fileName: file.name,
                         mimeType: prepared.mimeType,
                         base64Data: prepared.base64Data
@@ -1790,7 +1878,7 @@
                 window.pendingExcelState = parsed;
                 renderQuizMatchAndPreview_();
         
-                const missingImages = parsed.allExpectedImages.filter(k => !window.selectedQuizImageFiles.has(k));
+                const missingImages = parsed.allExpectedImages.filter(k => !findMatchingImageFile_(k, window.selectedQuizImageFiles).file);
                 if (missingImages.length > 0) {
                     const proceed = confirm(
                         `توجد ${missingImages.length} صورة مفقودة من الملف:\n${missingImages.join('، ')}\n\nهل تريد المتابعة وإنشاء الكويزات الآن وإضافة الصور لاحقاً؟`
@@ -1802,11 +1890,10 @@
                     }
                 }
         
-                // حساب إجمالي الخطوات لشريط التقدم: إنشاء كل كويز + رفع كل صورة مطابقة مطلوبة لكل كويز
                 let totalImageUploads = 0;
                 parsed.quizList.forEach(q => {
                     q.expectedImages.forEach(k => {
-                        if (window.selectedQuizImageFiles.has(k)) totalImageUploads++;
+                        if (findMatchingImageFile_(k, window.selectedQuizImageFiles).file) totalImageUploads++;
                     });
                 });
                 const totalSteps = parsed.quizList.length + totalImageUploads;
@@ -1814,7 +1901,7 @@
         
                 const singleQuizFile = parsed.quizList.length === 1;
                 const xlsxBase64 = singleQuizFile ? await fileToRawBase64_(file) : '';
-                const preparedCache = new Map(); // imageKey -> { base64Data, mimeType, bytes }
+                const preparedCache = new Map(); // fileKey -> { base64Data, mimeType, bytes }
                 const createdQuizzes = [];
                 const failedUploads = [];
                 const skippedMissing = [];
@@ -1856,30 +1943,30 @@
                         doctorName: currentDoctor?.name || ''
                     });
         
-                    // رفع صور هذا الكويز فقط داخل مجلده على Drive
                     for (const imgKey of q.expectedImages) {
-                        const imgFile = window.selectedQuizImageFiles.get(imgKey);
-                        if (!imgFile) {
+                        const match = findMatchingImageFile_(imgKey, window.selectedQuizImageFiles);
+                        if (!match.file) {
                             skippedMissing.push(`${q.quizTitle}: ${imgKey}`);
                             continue;
                         }
         
-                        setExcelProgress_((doneSteps / totalSteps) * 100, `رفع صورة "${imgFile.name}" لكويز "${q.quizTitle}"...`, false);
+                        setExcelProgress_((doneSteps / totalSteps) * 100, `رفع صورة "${match.file.name}" لكويز "${q.quizTitle}"...`, false);
                         btn.innerText = `جاري رفع الصور (${doneSteps}/${totalSteps})...`;
         
                         try {
-                            let prepared = preparedCache.get(imgKey);
+                            let prepared = preparedCache.get(match.fileKey);
                             if (!prepared) {
-                                prepared = await compressImageForUpload_(imgFile, enableCompress);
+                                prepared = await compressImageForUpload_(match.file, enableCompress);
                                 if (prepared.bytes > MAX_QUIZ_IMAGE_BYTES_) {
                                     throw new Error('حجم الصورة يتجاوز 5 ميجابايت حتى بعد الضغط');
                                 }
-                                preparedCache.set(imgKey, prepared);
+                                preparedCache.set(match.fileKey, prepared);
                             }
         
                             const upRes = await apiCall('uploadQuizImage', {
                                 quizId: res.quizId,
-                                fileName: imgFile.name,
+                                expectedKey: imgKey,
+                                fileName: match.file.name,
                                 mimeType: prepared.mimeType,
                                 base64Data: prepared.base64Data
                             });
@@ -1890,7 +1977,9 @@
                             failedUploads.push({
                                 quizId: res.quizId,
                                 quizTitle: q.quizTitle,
-                                fileName: imgFile.name,
+                                fileName: match.file.name,
+                                fileKey: match.fileKey,
+                                expectedKey: imgKey,
                                 imageKey: imgKey,
                                 error: imgErr.message
                             });
@@ -1913,7 +2002,6 @@
                     alertDiv.className = 'alert alert-success mt-3 d-block';
                     alertDiv.innerHTML = `<strong>✅ تم رفع جميع الكويزات والصور بنجاح!</strong>${linksHtml}`;
         
-                    // تنظيف النموذج فقط عند اكتمال كل شيء بلا أخطاء
                     document.getElementById('excelQuizCourse').value = '';
                     fileInput.value = '';
                     window.selectedQuizImageFiles.clear();
