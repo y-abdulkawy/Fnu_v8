@@ -2995,7 +2995,7 @@
         function loadDoctorResults() {
             const container = document.getElementById('doctorQuizzesResultsList');
             container.innerHTML = '<div class="text-center text-muted p-4">جاري تحميل النتائج...</div>';
-
+        
             apiCall('fetchQuizResultsForDoctor', {}).then(res => {
                 if (!res || !res.success) {
                     container.innerHTML = `<div class="alert alert-danger text-center w-100">❌ ${escapeHtml_(res?.message || res?.error || 'تعذر تحميل النتائج')}</div>`;
@@ -3006,17 +3006,19 @@
                     container.innerHTML = '<div class="alert alert-warning text-center w-100">لم يقم أي طالب بحل الكويزات حتى الآن.</div>';
                     return;
                 }
-
+        
                 allDoctorResults = res.results;
                 const quizzesMap = {};
                 allDoctorResults.forEach(r => {
                     const qid = r.quizId || `${r.quizTitle}___${r.course || r.courseName || ''}`;
+                    const isLegacy = Boolean(r.isLegacy || r.source === 'legacy' || !r.quizId);
                     if (!quizzesMap[qid]) {
                         quizzesMap[qid] = {
                             quizId: r.quizId || '',
                             title: r.quizTitle || 'بدون عنوان',
                             course: r.course || r.courseName || '—',
-                            type: r.quizType || 'training',
+                            type: r.quizType || (isLegacy ? '' : 'training'),
+                            isLegacy: isLegacy,
                             participants: new Set(),
                             attempts: 0
                         };
@@ -3024,22 +3026,40 @@
                     quizzesMap[qid].participants.add(String(r.studentId || r.nationalId || ''));
                     quizzesMap[qid].attempts++;
                 });
-
+        
+                // الجديدة أولاً ثم الأرشيف (النظام القديم)
+                const entries = Object.entries(quizzesMap).sort((a, b) => Number(a[1].isLegacy) - Number(b[1].isLegacy));
+        
                 let html = '';
-                for (const key in quizzesMap) {
-                    const q = quizzesMap[key];
+                for (const [key, q] of entries) {
                     const encKey = encAttr_(key);
-                    const isTraining = q.type === 'training';
-                    const color = isTraining ? 'info' : 'success';
-                    const icon = isTraining ? '🎯' : '📋';
-                    const label = isTraining ? 'تدريب' : 'اسينمنت';
+                    let color = 'secondary';
+                    let icon = '🗂️';
+                    let label = 'أرشيف';
+        
+                    if (q.type === 'training') {
+                        color = 'info';
+                        icon = '🎯';
+                        label = 'تدريب';
+                    } else if (q.type === 'assignment') {
+                        color = 'success';
+                        icon = '📋';
+                        label = 'اسينمنت';
+                    }
+        
                     const participantsCount = q.participants.size;
-
+                    const legacyBadge = q.isLegacy
+                        ? '<span class="badge bg-secondary ms-1">النظام القديم</span>'
+                        : '';
+        
                     html += `
                         <div class="col-md-6 col-lg-4">
                             <div class="card shadow-sm border-0 h-100 border-end border-4 border-${color}">
                                 <div class="card-body text-center">
-                                    <span class="badge bg-${color} mb-2">${icon} ${label}</span>
+                                    <div class="mb-2">
+                                        <span class="badge bg-${color}">${icon} ${label}</span>
+                                        ${legacyBadge}
+                                    </div>
                                     <h5 class="fw-bold text-${color} mb-1">${escapeHtml_(q.title)}</h5>
                                     ${q.quizId ? `<div class="small text-muted mb-2"><code>${escapeHtml_(q.quizId)}</code></div>` : ''}
                                     <p class="text-muted mb-3">${escapeHtml_(q.course)}</p>
