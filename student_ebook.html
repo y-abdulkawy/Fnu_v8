@@ -2744,12 +2744,12 @@
                     <div><strong>الرقم القومي:</strong> ${escapeHtml_(nationalId)}</div>
                     <div><strong>المقرر:</strong> ${escapeHtml_(quiz.courseName || quiz.course || '')}</div>
                     <div><strong>عنوان الكويز:</strong> ${escapeHtml_(quiz.quizTitle || '')} (${escapeHtml_(quizId)})</div>
-                    <div><strong>رقم المحاولة:</strong> ${res.attemptNumber || 1}</div>
-                    <div><strong>التاريخ:</strong> ${escapeHtml_(formatIsoDateAr_(res.submittedAt || res.timestamp))}</div>
+                    <div><strong>رقم المحاولة:</strong> ${resObj.attemptNumber || 1}</div>
+                    <div><strong>التاريخ:</strong> ${escapeHtml_(formatIsoDateAr_(resObj.submittedAt || resObj.timestamp))}</div>
                     ${hasBreakdown ? `<div><strong>الإجابات الصحيحة:</strong> ${correctCount} من ${resObj.breakdown.length}</div>` : ''}
                 </div>
                 <div style="margin-top:20px;font-size:20px;font-weight:bold;color:#198754;text-align:center;border:2px solid #198754;padding:14px;border-radius:8px;background:#e8f5e9;">
-                    الدرجة: ${res.score ?? res.earned ?? '-'} / ${res.totalGrade ?? res.total ?? '-'} (${escapeHtml_(pctVal)})
+                    الدرجة: ${resObj.score ?? resObj.earned ?? '-'} / ${resObj.totalGrade ?? resObj.total ?? '-'} (<bdi dir="ltr">${escapeHtml_(pctVal)}</bdi>)
                 </div>
                 ${questionsRowsHtml || '<p style="margin-top:16px;color:#555;text-align:center;">عرض تفاصيل الإجابات غير مفعّل لهذا الكويز.</p>'}
                 ${answerKeyHtml}
