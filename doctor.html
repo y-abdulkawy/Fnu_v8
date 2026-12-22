@@ -2623,29 +2623,40 @@
                     container.innerHTML = '<div class="alert alert-warning text-center">لا يوجد ملفات مرفوعة.</div>';
                 }
             });
-
-            // 2) الكويزات من النظام الجديد (Quizzes_Index)
+            // 2) الكويزات: الجديدة (Quizzes_Index) + القديمة (Quizzes)
             const quizzesBody = document.getElementById('myQuizzesBody');
             if (!quizzesBody) return;
 
             quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري التحميل...</td></tr>';
 
-            apiCall('listQuizzesForDoctor', {}).then(res => {
-                if (!res || !res.success) {
-                    const msg = res?.message || res?.error || 'تعذر تحميل الكويزات';
-                    quizzesBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">❌ ${escapeHtml_(msg)}</td></tr>`;
-                    return;
-                }
+            Promise.allSettled([
+                apiCall('listQuizzesForDoctor', {}),
+                apiCall('fetchQuizzesForDoctor', { nationalId: currentDoctor.nationalId })
+            ]).then(([newSettled, oldSettled]) => {
+                const newRes = newSettled.status === 'fulfilled' ? newSettled.value : null;
+                const oldRes = oldSettled.status === 'fulfilled' ? oldSettled.value : null;
 
-                const list = Array.isArray(res.quizzes) ? res.quizzes : [];
+                const newList = (newRes && newRes.success && Array.isArray(newRes.quizzes)) ? newRes.quizzes : [];
+                const oldList = (oldRes && oldRes.success && Array.isArray(oldRes.quizzes)) ? oldRes.quizzes : [];
+
                 window.doctorWorkspaceQuizzes.clear();
 
-                if (list.length === 0) {
-                    quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة في النظام الجديد.</td></tr>';
+                let warnBanner = '';
+                if (!newRes || !newRes.success) {
+                    const msg = newRes?.message || newRes?.error || 'تعذر تحميل كويزات النظام الجديد';
+                    warnBanner += `<tr><td colspan="5" class="text-center text-warning small bg-warning-subtle">⚠️ ${escapeHtml_(msg)}</td></tr>`;
+                }
+                if (!oldRes || !oldRes.success) {
+                    const msg = oldRes?.message || oldRes?.error || 'تعذر تحميل الكويزات القديمة';
+                    warnBanner += `<tr><td colspan="5" class="text-center text-warning small bg-warning-subtle">⚠️ ${escapeHtml_(msg)}</td></tr>`;
+                }
+
+                if (newList.length === 0 && oldList.length === 0) {
+                    quizzesBody.innerHTML = warnBanner || '<tr><td colspan="5" class="text-center text-muted">لا يوجد كويزات مرفوعة.</td></tr>';
                     return;
                 }
 
-                quizzesBody.innerHTML = list.map(q => {
+                const newRowsHtml = newList.map(q => {
                     window.doctorWorkspaceQuizzes.set(q.quizId, q);
 
                     const encId = encAttr_(q.quizId);
@@ -2727,11 +2738,72 @@
                         </tr>
                     `;
                 }).join('');
+
+                const oldRowsHtml = oldList.map(q => {
+                    const isHidden = q.isHidden === true;
+                    const encTitle = encAttr_(q.quizTitle || '');
+                    const encCourse = encAttr_(q.courseName || '');
+                    const visBtnClass = isHidden ? 'btn-success' : 'btn-danger';
+                    const visBtnText = isHidden ? '👁️ إظهار' : '🙈 إخفاء';
+
+                    return `
+                        <tr class="${isHidden ? 'table-secondary' : 'table-light'}">
+                            <td>
+                                <div>
+                                    <b>${escapeHtml_(q.quizTitle)}</b>
+                                    <span class="badge bg-dark-subtle text-dark border ms-1">النظام القديم</span>
+                                    ${isHidden ? '<span class="badge bg-secondary ms-1">مخفي</span>' : ''}
+                                </div>
+                            </td>
+                            <td><span class="badge bg-secondary">${escapeHtml_(q.courseName || '—')}</span></td>
+                            <td><span class="badge bg-success">${Number(q.questionsCount || 0)} سؤال</span></td>
+                            <td><small>${escapeHtml_(q.date || '—')}</small></td>
+                            <td class="text-nowrap">
+                                <button type="button" class="btn btn-sm ${visBtnClass} fw-bold me-1"
+                                        onclick="toggleLegacyQuizVisibility(decodeURIComponent('${encTitle}'), decodeURIComponent('${encCourse}'), ${isHidden}, this)">
+                                    ${visBtnText}
+                                </button>
+                                <span class="small text-muted">قديم (نصي)</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                quizzesBody.innerHTML = warnBanner + newRowsHtml + oldRowsHtml;
             }).catch(() => {
                 quizzesBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">❌ حدث خطأ في الاتصال بالسيرفر.</td></tr>';
             });
         }
 
+        function toggleLegacyQuizVisibility(quizTitle, courseName, currentHidden, btnElement) {
+            if (!quizTitle) return;
+            if (btnElement) {
+                btnElement.disabled = true;
+                btnElement.innerText = '...';
+            }
+
+            apiCall('toggleQuizVisibility', {
+                quizTitle: quizTitle,
+                courseName: courseName || ''
+            }).then(res => {
+                if (res && res.success) {
+                    loadMyUploads();
+                } else {
+                    alert(res?.message || res?.error || 'تعذر تغيير حالة الكويز القديم');
+                    if (btnElement) {
+                        btnElement.disabled = false;
+                        btnElement.innerText = currentHidden ? '👁️ إظهار' : '🙈 إخفاء';
+                    }
+                }
+            }).catch(() => {
+                alert('حدث خطأ في الاتصال بالسيرفر');
+                if (btnElement) {
+                    btnElement.disabled = false;
+                    btnElement.innerText = currentHidden ? '👁️ إظهار' : '🙈 إخفاء';
+                }
+            });
+        }
+        ///////////////////////////////////////////////////////////////////////////////
         function revokeCompleteMissingUrls_() {
             completeMissingPreviewUrls_.forEach(url => {
                 try { URL.revokeObjectURL(url); } catch (_) {}
