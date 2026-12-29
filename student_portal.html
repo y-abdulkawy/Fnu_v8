@@ -83,6 +83,7 @@
         <div id="portalTabsGroup" class="portal-tabs-group">
             <button id="ebookTabBtn" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
             <button id="gpaTabBtn" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
+            <button id="oralTabBtn" class="tab-btn" onclick="switchTab('oral', this)">🎙️ الامتحان الشفوي</button>
         </div>
     </div>
 
@@ -90,6 +91,7 @@
     <div class="iframe-container">
         <iframe id="ebookFrame" src="student_ebook.html"></iframe>
         <iframe id="gpaFrame" src="student_gpatracker.html" style="display: none;"></iframe>
+        <iframe id="oralFrame" src="oral_exam.html" allow="microphone" style="display: none;"></iframe>
     </div>
 
     <script>
@@ -124,12 +126,15 @@
         function switchTab(tabName, btn) {
             document.getElementById('ebookFrame').style.display = 'none';
             document.getElementById('gpaFrame').style.display = 'none';
+            document.getElementById('oralFrame').style.display = 'none';
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
 
             if (tabName === 'ebook') {
                 document.getElementById('ebookFrame').style.display = 'block';
             } else if (tabName === 'gpa') {
                 document.getElementById('gpaFrame').style.display = 'block';
+            } else if (tabName === 'oral') {
+                document.getElementById('oralFrame').style.display = 'block';
             }
             if (btn) btn.classList.add('active');
         }
