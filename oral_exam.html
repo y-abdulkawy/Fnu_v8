@@ -1,1 +1,271 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>الامتحان الشفوي</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #222; }
+    .card { max-width: 650px; margin: auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; color: #1a4b84; text-align: center; }
+    input, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; box-sizing: border-box; }
+    button { background: #1a4b84; color: #fff; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+    button:hover { opacity: 0.92; }
+    button:disabled { background: #9aa7b8; cursor: not-allowed; }
+    .btn-record { background: #c0392b; }
+    .btn-stop { background: #e67e22; }
+    .btn-next { background: #27ae60; }
+    .btn-rerecord { background: #7f8c8d; }
+    .timer-wrap { text-align: center; margin: 15px 0; }
+    .timer { font-size: 32px; font-weight: bold; color: #1a4b84; letter-spacing: 2px; }
+    .timer.danger { color: #c0392b; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .progress-bar { width: 100%; height: 10px; background: #e0e6ed; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: #1a4b84; width: 100%; transition: width 1s linear, background 0.3s; }
+    .progress-fill.danger { background: #c0392b; }
+    .q-box { background: #eef4fb; padding: 16px; border-radius: 8px; border-right: 4px solid #1a4b84; font-size: 18px; margin: 15px 0; line-height: 1.6; }
+    .rec-indicator { display: inline-block; width: 10px; height: 10px; background: #c0392b; border-radius: 50%; margin-left: 6px; animation: pulse 0.8s infinite; }
+    .status { text-align: center; margin-top: 10px; font-weight: bold; color: #555; }
+    audio { width: 100%; margin-top: 12px; }
+    .btn-row { display: flex; gap: 10px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>🎙️ الامتحان الشفوي (3 أسئلة / دقيقتان)</h2>
+
+  <!-- شاشة الدخول -->
+  <div id="startScreen">
+    <label>الكود الجامعي:</label>
+    <input type="text" id="studentCode" placeholder="أدخل الكود الجامعي...">
+    <label>المقرر الدراسي:</label>
+    <input type="text" id="courseName" placeholder="اسم المقرر (اختياري أو اتركه عام)">
+    <button onclick="startOralExam()">بدء الامتحان الشفوي</button>
+    <div id="startMsg" class="status"></div>
+  </div>
+
+  <!-- شاشة الامتحان -->
+  <div id="examScreen" class="hidden">
+    <div class="timer-wrap">
+      <div class="timer" id="timerDisplay">02:00</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div id="progressText" style="text-align:center;color:#666;font-weight:bold;">السؤال 1 من 3</div>
+    <div class="q-box" id="questionText">...</div>
+
+    <button id="recBtn" class="btn-record" onclick="startRecording()">🎙️ تسجيل الإجابة</button>
+    <button id="stopBtn" class="btn-stop hidden" onclick="stopRecording()">⏹️ إيقاف التسجيل</button>
+
+    <div id="previewBox" class="hidden">
+      <audio id="audioPreview" controls></audio>
+      <div class="btn-row">
+        <button id="rerecordBtn" class="btn-rerecord" onclick="resetRecording()">🔄 إعادة التسجيل</button>
+        <button id="nextBtn" class="btn-next" onclick="saveAndNext()">✅ اعتماد الإجابة والانتقال</button>
+      </div>
+    </div>
+
+    <div id="recStatus" class="status">اضغط "تسجيل الإجابة" وابدأ بالحديث مباشرة من الميكروفون.</div>
+  </div>
+
+  <!-- شاشة الانتهاء -->
+  <div id="doneScreen" class="hidden" style="text-align:center;">
+    <h3 style="color:#27ae60;">✅ تم تسليم الامتحان الشفوي بنجاح!</h3>
+    <p>تم حفظ إجاباتك الصوتية تلقائياً وسيقوم أستاذ المقرر بالاستماع إليها وتقييمها.</p>
+    <button onclick="location.reload()">العودة للرئيسية</button>
+  </div>
+</div>
+
+<script>
+  const SCRIPT_URL = 'https://fnuebook-api-test.yma00.workers.dev/';
+  let sessionData = null;
+  let currentIdx = 0;
+  let totalTime = 120;
+  let timeLeft = 120;
+  let timerInterval = null;
+  let mediaRecorder = null;
+  let audioStream = null;
+  let audioChunks = [];
+  let currentBlob = null;
+  let isSaving = false;
+
+  async function apiCall(action, payload) {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action, ...payload })
+    });
+    return await res.json();
+  }
+
+  async function startOralExam() {
+    const studentCode = document.getElementById('studentCode').value.trim();
+    const course = document.getElementById('courseName').value.trim();
+    const msg = document.getElementById('startMsg');
+    if (!studentCode) { msg.textContent = 'يرجى إدخال الكود الجامعي'; return; }
+
+    msg.textContent = 'جاري تجهيز الأسئلة العشوائية...';
+    const res = await apiCall('oralStartExam', { studentCode, course });
+    if (!res.ok) { msg.textContent = res.error || 'تعذر بدء الامتحان'; return; }
+
+    sessionData = { ...res, studentCode, course: course || 'عام' };
+    currentIdx = 0;
+    totalTime = res.timeLimit || 120;
+    timeLeft = totalTime;
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('examScreen').classList.remove('hidden');
+    showQuestion();
+    startTimer();
+  }
+
+  function showQuestion() {
+    const q = sessionData.questions[currentIdx];
+    document.getElementById('progressText').textContent = `السؤال ${currentIdx + 1} من ${sessionData.questions.length}`;
+    document.getElementById('questionText').textContent = q.text;
+    resetRecording();
+  }
+
+  function resetRecording() {
+    currentBlob = null;
+    audioChunks = [];
+    document.getElementById('recBtn').classList.remove('hidden');
+    document.getElementById('stopBtn').classList.add('hidden');
+    document.getElementById('previewBox').classList.add('hidden');
+    document.getElementById('audioPreview').src = '';
+    document.getElementById('recStatus').textContent = 'اضغط "تسجيل الإجابة" وابدأ بالحديث مباشرة من الميكروفون.';
+  }
+
+  function startTimer() {
+    updateTimerUI();
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateTimerUI();
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.onstop = () => {
+            currentBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            stopTracks();
+            saveAndNext(true);
+          };
+          mediaRecorder.stop();
+        } else if (currentBlob) {
+          saveAndNext(true);
+        } else {
+          finishExam();
+        }
+      }
+    }, 1000);
+  }
+
+  function updateTimerUI() {
+    const m = String(Math.floor(Math.max(timeLeft, 0) / 60)).padStart(2, '0');
+    const s = String(Math.max(timeLeft, 0) % 60).padStart(2, '0');
+    const timerEl = document.getElementById('timerDisplay');
+    const fillEl = document.getElementById('progressFill');
+
+    timerEl.textContent = `${m}:${s}`;
+    const pct = Math.max(0, (timeLeft / totalTime) * 100);
+    fillEl.style.width = `${pct}%`;
+
+    if (timeLeft <= 30) {
+      timerEl.classList.add('danger');
+      fillEl.classList.add('danger');
+    } else {
+      timerEl.classList.remove('danger');
+      fillEl.classList.remove('danger');
+    }
+  }
+
+  async function startRecording() {
+    try {
+      audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(audioStream);
+      mediaRecorder.ondataavailable = e => {
+        if (e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        currentBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        stopTracks();
+        const url = URL.createObjectURL(currentBlob);
+        document.getElementById('audioPreview').src = url;
+        document.getElementById('stopBtn').classList.add('hidden');
+        document.getElementById('previewBox').classList.remove('hidden');
+        document.getElementById('recStatus').textContent = 'يمكنك سماع تسجيلك أو إعادته، ثم اضغط "اعتماد الإجابة والانتقال".';
+      };
+      mediaRecorder.start();
+
+      document.getElementById('recBtn').classList.add('hidden');
+      document.getElementById('stopBtn').classList.remove('hidden');
+      document.getElementById('recStatus').innerHTML = '<span class="rec-indicator"></span> جاري تسجيل إجابتك الآن...';
+    } catch (err) {
+      document.getElementById('recStatus').textContent = 'تعذر الوصول للميكروفون. يرجى السماح بصلاحية الميكروفون من المتصفح.';
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+    }
+  }
+
+  function stopTracks() {
+    if (audioStream) {
+      audioStream.getTracks().forEach(t => t.stop());
+      audioStream = null;
+    }
+  }
+
+  function saveAndNext(forceFinish = false) {
+    if (!currentBlob || isSaving) return;
+    isSaving = true;
+    document.getElementById('nextBtn').disabled = true;
+    document.getElementById('rerecordBtn').disabled = true;
+    document.getElementById('recStatus').textContent = '⏳ جاري حفظ إجابتك...';
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const base64 = reader.result.split(',')[1];
+        const q = sessionData.questions[currentIdx];
+        await apiCall('oralUploadAnswerAudio', {
+          sessionId: sessionData.sessionId,
+          studentCode: sessionData.studentCode,
+          course: sessionData.course,
+          questionIndex: currentIdx,
+          questionText: q.text,
+          audioBase64: base64,
+          mimeType: currentBlob.type
+        });
+      } catch (e) {
+        console.error(e);
+      } finally {
+        isSaving = false;
+        document.getElementById('nextBtn').disabled = false;
+        document.getElementById('rerecordBtn').disabled = false;
+
+        if (forceFinish || currentIdx + 1 >= sessionData.questions.length) {
+          finishExam();
+        } else {
+          currentIdx++;
+          showQuestion();
+        }
+      }
+    };
+    reader.readAsDataURL(currentBlob);
+  }
+
+  function finishExam() {
+    clearInterval(timerInterval);
+    stopTracks();
+    document.getElementById('examScreen').classList.add('hidden');
+    document.getElementById('doneScreen').classList.remove('hidden');
+  }
+</script>
+</body>
+</html>
