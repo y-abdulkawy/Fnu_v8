@@ -291,7 +291,7 @@
       try {
         const base64 = reader.result.split(',')[1];
         const q = sessionData.questions[currentIdx];
-        await apiCall('oralUploadAnswerAudio', {
+        const res = await apiCall('oralUploadAnswerAudio', {
           sessionId: sessionData.sessionId,
           studentCode: sessionData.studentCode,
           course: sessionData.course,
@@ -300,9 +300,16 @@
           audioBase64: base64,
           mimeType: currentBlob.type
         });
-      } catch (e) {
-        console.error(e);
-      } finally {
+
+        if (!res || !res.ok) {
+          alert('❌ فشل حفظ الصوت: ' + (res?.error || res?.message || JSON.stringify(res)));
+          isSaving = false;
+          document.getElementById('nextBtn').disabled = false;
+          document.getElementById('rerecordBtn').disabled = false;
+          document.getElementById('recStatus').textContent = '❌ لم يتم حفظ الإجابة، حاول مرة أخرى.';
+          return;
+        }
+
         isSaving = false;
         document.getElementById('nextBtn').disabled = false;
         document.getElementById('rerecordBtn').disabled = false;
@@ -313,10 +320,15 @@
           currentIdx++;
           showQuestion();
         }
+      } catch (e) {
+        alert('❌ خطأ في الاتصال: ' + e.message);
+        isSaving = false;
+        document.getElementById('nextBtn').disabled = false;
+        document.getElementById('rerecordBtn').disabled = false;
       }
     };
     reader.readAsDataURL(currentBlob);
-  }
+  }  
 
   function finishExam() {
     clearInterval(timerInterval);
