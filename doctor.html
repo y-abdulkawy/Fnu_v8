@@ -602,7 +602,9 @@
                                 sel.innerHTML = '<option value="">لا توجد مقررات مسندة إليك</option>';
                             } else {
                                 res.courses.forEach(c => {
-                                    sel.innerHTML += `<option value="${c.name}">${c.code} - ${c.name}</option>`;
+                                    const fullLabel = c.code ? `${c.code} - ${c.name}` : c.name;
+                                    const optVal = (id === 'oralCourseInput') ? fullLabel : c.name;
+                                    sel.innerHTML += `<option value="${optVal}">${fullLabel}</option>`;
                                 });
                             }
                         }
