@@ -454,6 +454,38 @@
         examSection.style.display = 'block';
       }
     }
+        // إظهار جدول الامتحانات فقط وإخفاء باقي التابات
+    function showExamSeatingOnly() {
+      // 1. إخفاء جميع التابات والأقسام الأخرى
+      document.querySelectorAll('.tab-content, .tab-pane, .main-tab-section').forEach(el => {
+        el.style.display = 'none';
+        el.classList.remove('active');
+      });
+    
+      // 2. إظهار قسم جدول الامتحانات فقط
+      const examSection = document.getElementById('examSeatingSection');
+      if (examSection) {
+        examSection.style.display = 'block';
+      }
+    }
+    
+    // إخفاء جدول الامتحانات عند الضغط على أي تابة أخرى
+    function hideExamSeating() {
+      const examSection = document.getElementById('examSeatingSection');
+      if (examSection) {
+        examSection.style.display = 'none';
+      }
+    }
+    document.addEventListener('click', function (e) {
+      const clickedBtn = e.target.closest('button, a');
+      if (!clickedBtn) return;
+    
+      // لو الزر المضغوط مش زر جدول الامتحانات ومش زر الطباعة، أخفي جدول الامتحانات
+      if (clickedBtn.id !== 'btnExamSeatingTab' && !clickedBtn.classList.contains('btn-print-exams')) {
+        hideExamSeating();
+      }
+    });
+        
     </script>
 
 </body>
