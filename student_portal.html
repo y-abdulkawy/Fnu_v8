@@ -294,17 +294,25 @@
         function setTabsVisibility(isLoggedIn) {
             const tabsGroup = document.getElementById('portalTabsGroup');
             const guestTitle = document.getElementById('guestHeaderTitle');
+            const oralTabBtn = document.getElementById('oralTabBtn');
 
             if (isLoggedIn) {
                 tabsGroup.classList.add('visible');
                 guestTitle.style.display = 'none';
+
+                // إظهار زر الامتحان الشفوي لكود التجربة فقط
+                const TEST_ORAL_CODES = ['YOUR_TEST_CODE']; // <-- غيّر الكود ده بكود الطالب التجريبي بتاعك
+                if (oralTabBtn) {
+                    const currentCode = String(studentCode).trim(); // لو اسم المتغير عندك مختلف عن studentCode غيّره هنا
+                    oralTabBtn.style.display = TEST_ORAL_CODES.includes(currentCode) ? '' : 'none';
+                }
             } else {
                 tabsGroup.classList.remove('visible');
                 guestTitle.style.display = 'block';
+                if (oralTabBtn) oralTabBtn.style.display = 'none';
                 switchTab('ebook', document.getElementById('ebookTabBtn'));
             }
         }
-
         function hasSavedStudentSession() {
             try {
                 const raw = localStorage.getItem(STUDENT_SESSION_KEY);
