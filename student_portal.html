@@ -70,172 +70,176 @@
 
         .iframe-container { flex-grow: 1; width: 100%; border: none; }
         iframe { width: 100%; height: 100%; border: none; }
+
         /* حاوية جدول الامتحانات */
         .exam-seating-section {
-          direction: rtl;
-          font-family: 'Cairo', 'Tajawal', sans-serif;
-          max-width: 900px;
-          margin: 20px auto;
-          padding: 15px;
+            direction: rtl;
+            font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+            width: 100%;
+            max-width: 960px;
+            margin: 20px auto;
+            padding: 20px;
+            overflow-y: auto;
         }
         
         .exam-seating-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 10px;
-          margin-bottom: 20px;
-          padding-bottom: 12px;
-          border-bottom: 2px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e2e8f0;
         }
         
         .exam-seating-header h2 {
-          margin: 0;
-          color: #1e293b;
-          font-size: 1.4rem;
+            margin: 0;
+            color: #1e293b;
+            font-size: 1.4rem;
+            font-weight: 700;
         }
         
         .exam-student-info {
-          background: #f1f5f9;
-          padding: 10px 16px;
-          border-radius: 10px;
-          margin-bottom: 20px;
-          display: flex;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 10px;
-          color: #334155;
-          font-weight: 600;
+            background: #f1f5f9;
+            padding: 12px 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            color: #334155;
+            font-weight: 600;
         }
         
         .btn-print-exams {
-          background: #2563eb;
-          color: #fff;
-          border: none;
-          padding: 8px 18px;
-          border-radius: 8px;
-          cursor: pointer;
-          font-weight: 600;
-          font-family: inherit;
-          transition: background 0.2s;
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            transition: background 0.2s;
         }
         
         .btn-print-exams:hover {
-          background: #1d4ed8;
+            background: #1d4ed8;
         }
         
         /* شبكة الكروت */
         .exam-cards-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-          gap: 16px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
         }
         
         /* تصميم الكارت الواحد */
         .exam-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-right: 5px solid #2563eb;
-          border-radius: 12px;
-          padding: 16px;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-          transition: transform 0.2s, box-shadow 0.2s;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-right: 5px solid #2563eb;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            transition: transform 0.2s, box-shadow 0.2s;
         }
         
         .exam-card:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
         }
         
         .exam-card-title {
-          font-size: 1.15rem;
-          font-weight: 700;
-          color: #0f172a;
-          margin: 0 0 12px 0;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 8px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0 0 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
         }
         
         .exam-badge-type {
-          font-size: 0.75rem;
-          background: #dbeafe;
-          color: #1e40af;
-          padding: 3px 8px;
-          border-radius: 20px;
-          white-space: nowrap;
+            font-size: 0.75rem;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 3px 8px;
+            border-radius: 20px;
+            white-space: nowrap;
         }
         
         /* أهم معلومة للطالب: رقم الجهاز / اللجنة */
         .exam-highlight-box {
-          background: #eff6ff;
-          border: 1px dashed #93c5fd;
-          border-radius: 8px;
-          padding: 10px;
-          margin-bottom: 12px;
-          display: flex;
-          justify-content: space-around;
-          text-align: center;
+            background: #eff6ff;
+            border: 1px dashed #93c5fd;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
         }
         
         .exam-highlight-item span {
-          display: block;
-          font-size: 0.75rem;
-          color: #64748b;
+            display: block;
+            font-size: 0.75rem;
+            color: #64748b;
         }
         
         .exam-highlight-item strong {
-          display: block;
-          font-size: 1.1rem;
-          color: #1d4ed8;
-          margin-top: 2px;
+            display: block;
+            font-size: 1.1rem;
+            color: #1d4ed8;
+            margin-top: 2px;
         }
         
         /* باقي التفاصيل */
         .exam-details-list {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-          font-size: 0.9rem;
-          color: #475569;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.9rem;
+            color: #475569;
         }
         
         .exam-details-list li {
-          display: flex;
-          justify-content: space-between;
-          padding: 5px 0;
-          border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #f1f5f9;
         }
         
         .exam-details-list li:last-child {
-          border-bottom: none;
+            border-bottom: none;
         }
         
         .exam-details-list strong {
-          color: #1e293b;
+            color: #1e293b;
         }
         
         /* رسالة التحميل أو الخطأ */
         .exam-status-msg {
-          text-align: center;
-          padding: 30px;
-          background: #f8fafc;
-          border-radius: 10px;
-          color: #64748b;
-          font-weight: 600;
+            text-align: center;
+            padding: 30px;
+            background: #f8fafc;
+            border-radius: 10px;
+            color: #64748b;
+            font-weight: 600;
         }
         
         .exam-status-msg.error {
-          background: #fef2f2;
-          color: #dc2626;
+            background: #fef2f2;
+            color: #dc2626;
         }
         
         /* تنسيق الطباعة */
         @media print {
-          .btn-print-exams { display: none !important; }
-          .exam-card { break-inside: avoid; box-shadow: none; border: 1px solid #cbd5e1; }
+            .tabs-header, .btn-print-exams { display: none !important; }
+            .exam-card { break-inside: avoid; box-shadow: none; border: 1px solid #cbd5e1; }
         }
     </style>
 </head>
@@ -248,37 +252,39 @@
         <div id="guestHeaderTitle" class="portal-guest-title">🎓 بوابة الطالب - جامعة الفيوم الأهلية</div>
 
         <div id="portalTabsGroup" class="portal-tabs-group">
-            <button id="ebookTabBtn" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
-            <button id="gpaTabBtn" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
-            <button id="oralTabBtn" class="tab-btn" onclick="switchTab('oral', this)">🎙️ الامتحان الشفوي</button>
-            <button id="examTabBtn" type="button" class="tab-btn" onclick="switchTab('exam', this)">📅 جدول الامتحانات</button>        
+            <button id="ebookTabBtn" type="button" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
+            <button id="gpaTabBtn" type="button" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
+            <button id="oralTabBtn" type="button" class="tab-btn" onclick="switchTab('oral', this)">🎙️ الامتحان الشفوي</button>
+            <button id="examTabBtn" type="button" class="tab-btn" onclick="switchTab('exam', this)">📅 جدول الامتحانات</button>
         </div>
     </div>
 
     <!-- عرض الصفحات -->
-    <div class="iframe-container">
+    <div id="iframeContainer" class="iframe-container">
         <iframe id="ebookFrame" src="student_ebook.html"></iframe>
         <iframe id="gpaFrame" src="student_gpatracker.html" style="display: none;"></iframe>
         <iframe id="oralFrame" src="oral_exam.html" allow="microphone" style="display: none;"></iframe>
     </div>
-    <section id="examSeatingSection" class="exam-seating-section" style="display: none;"> 
+
+    <!-- قسم جدول الامتحانات وأماكن الجلوس -->
+    <section id="examSeatingSection" class="exam-seating-section" style="display: none;">
         <div class="exam-seating-header">
-        <h2>جدول الامتحانات وأماكن الجلوس</h2>
-        <button type="button" class="btn-print-exams" onclick="window.print()">
-          طباعة / حفظ PDF
-        </button>
-      </div>
-    
-      <!-- بيانات الطالب -->
-      <div id="examStudentInfo" class="exam-student-info" style="display: none;">
-        <span>الاسم: <strong id="examStudentName">-</strong></span>
-        <span>كود الطالب: <strong id="examStudentCode">-</strong></span>
-      </div>
-    
-      <!-- مكان عرض الكروت أو رسالة الحالة -->
-      <div id="examCardsContainer">
-        <div class="exam-status-msg">جاري تحميل جدول الامتحانات...</div>
-      </div>
+            <h2>جدول الامتحانات وأماكن الجلوس</h2>
+            <button type="button" class="btn-print-exams" onclick="window.print()">
+                طباعة / حفظ PDF
+            </button>
+        </div>
+
+        <!-- بيانات الطالب -->
+        <div id="examStudentInfo" class="exam-student-info" style="display: none;">
+            <span>الاسم: <strong id="examStudentName">-</strong></span>
+            <span>كود الطالب: <strong id="examStudentCode">-</strong></span>
+        </div>
+
+        <!-- مكان عرض الكروت أو رسالة الحالة -->
+        <div id="examCardsContainer">
+            <div class="exam-status-msg">جاري تحميل جدول الامتحانات...</div>
+        </div>
     </section>
 
     <script>
@@ -294,7 +300,6 @@
             } else {
                 tabsGroup.classList.remove('visible');
                 guestTitle.style.display = 'block';
-                // الرجوع لصفحة الكتاب الإلكتروني (شاشة الدخول) عند تسجيل الخروج
                 switchTab('ebook', document.getElementById('ebookTabBtn'));
             }
         }
@@ -310,36 +315,64 @@
             }
         }
 
+        function getSavedStudentId() {
+            try {
+                const savedSession = JSON.parse(localStorage.getItem(STUDENT_SESSION_KEY) || '{}');
+                return (savedSession.user && savedSession.user.nationalId)
+                    || (savedSession.user && savedSession.user.studentCode)
+                    || savedSession.nationalId
+                    || '';
+            } catch (_) {
+                return '';
+            }
+        }
+
         function switchTab(tabName, btn) {
-            // إخفاء جميع الصفحات والـ iframes وقسم الامتحانات
-            document.querySelector('.iframe-container').style.display = 'none';
-            document.getElementById('ebookFrame').style.display = 'none';
-            document.getElementById('gpaFrame').style.display = 'none';
-            document.getElementById('oralFrame').style.display = 'none';
-            document.getElementById('examSeatingSection').style.display = 'none';
-        
+            const iframeContainer = document.getElementById('iframeContainer');
+            const ebookFrame = document.getElementById('ebookFrame');
+            const gpaFrame = document.getElementById('gpaFrame');
+            const oralFrame = document.getElementById('oralFrame');
+            const examSection = document.getElementById('examSeatingSection');
+
+            // إخفاء الكل أولاً
+            iframeContainer.style.display = 'none';
+            ebookFrame.style.display = 'none';
+            gpaFrame.style.display = 'none';
+            oralFrame.style.display = 'none';
+            examSection.style.display = 'none';
+
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        
+
             // إظهار التابة المطلوبة فقط
             if (tabName === 'ebook') {
-                document.querySelector('.iframe-container').style.display = 'block';
-                document.getElementById('ebookFrame').style.display = 'block';
+                iframeContainer.style.display = 'block';
+                ebookFrame.style.display = 'block';
             } else if (tabName === 'gpa') {
-                document.querySelector('.iframe-container').style.display = 'block';
-                document.getElementById('gpaFrame').style.display = 'block';
+                iframeContainer.style.display = 'block';
+                gpaFrame.style.display = 'block';
             } else if (tabName === 'oral') {
-                document.querySelector('.iframe-container').style.display = 'block';
-                document.getElementById('oralFrame').style.display = 'block';
+                iframeContainer.style.display = 'block';
+                oralFrame.style.display = 'block';
             } else if (tabName === 'exam') {
-                document.getElementById('examSeatingSection').style.display = 'block';
+                examSection.style.display = 'block';
+                const id = getSavedStudentId();
+                if (id) {
+                    loadStudentExamSeating(id);
+                }
             }
-        
+
             if (btn) btn.classList.add('active');
         }
+
         // استقبال إشعار الدخول/الخروج من student_ebook.html
         window.addEventListener('message', function(event) {
             if (event.data && event.data.type === 'STUDENT_AUTH_CHANGED') {
-                setTabsVisibility(Boolean(event.data.loggedIn));
+                const loggedIn = Boolean(event.data.loggedIn);
+                setTabsVisibility(loggedIn);
+                if (loggedIn) {
+                    const id = getSavedStudentId();
+                    if (id) loadStudentExamSeating(id);
+                }
             }
         });
 
@@ -351,125 +384,97 @@
         });
 
         // التحقق عند تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', function() {
+            const isLoggedIn = hasSavedStudentSession();
+            setTabsVisibility(isLoggedIn);
+
+            if (isLoggedIn) {
+                const id = getSavedStudentId();
+                if (id) {
+                    loadStudentExamSeating(id);
+                }
+            }
+        });
 
         async function loadStudentExamSeating(nationalId) {
-          const container = document.getElementById('examCardsContainer');
-          const infoBar = document.getElementById('examStudentInfo');
-          const nameEl = document.getElementById('examStudentName');
-          const codeEl = document.getElementById('examStudentCode');
-        
-          if (!container) return;
-          container.innerHTML = '<div class="exam-status-msg">جاري تحميل جدول الامتحانات وأماكن الجلوس...</div>';
-          infoBar.style.display = 'none';
-        
-          try {
-            const res = await fetch('https://fnuv8.yma00.workers.dev', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'getStudentExamSeating',
-                nationalId: String(nationalId).trim()
-              })
-            });
-        
-            const data = await res.json();
-        
-            if (!data.success || !Array.isArray(data.exams) || data.exams.length === 0) {
-              container.innerHTML = `<div class="exam-status-msg error">${data.message || data.error || 'لا توجد بيانات جلوس مسجلة لهذا الطالب.'}</div>`;
-              return;
-            }
-        
-            // إظهار شريط اسم وكود الطالب
-            nameEl.textContent = data.student_name || '-';
-            codeEl.textContent = data.student_id || '-';
-            infoBar.style.display = 'flex';
-        
-            // رسم الكروت
-            const cardsHtml = data.exams.map(exam => {
-              const hasDevice = exam.device_number && exam.device_number !== '-' && exam.device_number.trim() !== '';
-        
-              return `
-                <div class="exam-card">
-                  <div class="exam-card-title">
-                    <span>${exam.course_name || 'مقرر غير محدد'}</span>
-                    ${exam.exam_type ? `<span class="exam-badge-type">${exam.exam_type}</span>` : ''}
-                  </div>
-        
-                  <div class="exam-highlight-box">
-                    <div class="exam-highlight-item">
-                      <span>رقم اللجنة</span>
-                      <strong>${exam.committee || '-'}</strong>
-                    </div>
-                    ${hasDevice ? `
-                      <div class="exam-highlight-item">
-                        <span>رقم الجهاز</span>
-                        <strong>${exam.device_number}</strong>
-                      </div>
-                    ` : `
-                      <div class="exam-highlight-item">
-                        <span>المكان</span>
-                        <strong>${exam.location || '-'}</strong>
-                      </div>
-                    `}
-                  </div>
-        
-                  <ul class="exam-details-list">
-                    <li><span>المبنى:</span> <strong>${exam.building || '-'}</strong></li>
-                    ${hasDevice ? `<li><span>المعمل / القاعة:</span> <strong>${exam.location || '-'}</strong></li>` : ''}
-                    <li><span>التاريخ:</span> <strong>${exam.exam_date || '-'}</strong></li>
-                    <li><span>الوقت:</span> <strong dir="ltr">${exam.exam_time || '-'}</strong></li>
-                    <li><span>المدة:</span> <strong>${exam.duration || '-'}</strong></li>
-                  </ul>
-                </div>
-              `;
-            }).join('');
-        
-            container.innerHTML = `<div class="exam-cards-grid">${cardsHtml}</div>`;
-        
-          } catch (err) {
-            console.error('Exam seating fetch error:', err);
-            container.innerHTML = '<div class="exam-status-msg error">حدث خطأ أثناء الاتصال بالسيرفر، يرجى المحاولة لاحقاً.</div>';
-          }
-        }
+            const container = document.getElementById('examCardsContainer');
+            const infoBar = document.getElementById('examStudentInfo');
+            const nameEl = document.getElementById('examStudentName');
+            const codeEl = document.getElementById('examStudentCode');
 
-      // 2. إظهار تاب جدول الامتحانات
-      const examSection = document.getElementById('examSeatingSection');
-      if (examSection) {
-        examSection.style.display = 'block';
-      }
-    }
-        // إظهار جدول الامتحانات فقط وإخفاء باقي التابات
-    function showExamSeatingOnly() {
-      // 1. إخفاء جميع التابات والأقسام الأخرى
-      document.querySelectorAll('.tab-content, .tab-pane, .main-tab-section').forEach(el => {
-        el.style.display = 'none';
-        el.classList.remove('active');
-      });
-    
-      // 2. إظهار قسم جدول الامتحانات فقط
-      const examSection = document.getElementById('examSeatingSection');
-      if (examSection) {
-        examSection.style.display = 'block';
-      }
-    }
-    
-    // إخفاء جدول الامتحانات عند الضغط على أي تابة أخرى
-    function hideExamSeating() {
-      const examSection = document.getElementById('examSeatingSection');
-      if (examSection) {
-        examSection.style.display = 'none';
-      }
-    }
-    document.addEventListener('click', function (e) {
-      const clickedBtn = e.target.closest('button, a');
-      if (!clickedBtn) return;
-    
-      // لو الزر المضغوط مش زر جدول الامتحانات ومش زر الطباعة، أخفي جدول الامتحانات
-      if (clickedBtn.id !== 'btnExamSeatingTab' && !clickedBtn.classList.contains('btn-print-exams')) {
-        hideExamSeating();
-      }
-    });
-        
+            if (!container) return;
+            container.innerHTML = '<div class="exam-status-msg">جاري تحميل جدول الامتحانات وأماكن الجلوس...</div>';
+            infoBar.style.display = 'none';
+
+            try {
+                const res = await fetch('https://fnuv8.yma00.workers.dev', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'getStudentExamSeating',
+                        nationalId: String(nationalId).trim()
+                    })
+                });
+
+                const data = await res.json();
+
+                if (!data.success || !Array.isArray(data.exams) || data.exams.length === 0) {
+                    container.innerHTML = `<div class="exam-status-msg error">${data.message || data.error || 'لا توجد بيانات جلوس مسجلة لهذا الطالب.'}</div>`;
+                    return;
+                }
+
+                // إظهار شريط اسم وكود الطالب
+                nameEl.textContent = data.student_name || '-';
+                codeEl.textContent = data.student_id || '-';
+                infoBar.style.display = 'flex';
+
+                // رسم الكروت
+                const cardsHtml = data.exams.map(exam => {
+                    const hasDevice = exam.device_number && exam.device_number !== '-' && exam.device_number.trim() !== '';
+
+                    return `
+                        <div class="exam-card">
+                            <div class="exam-card-title">
+                                <span>${exam.course_name || 'مقرر غير محدد'}</span>
+                                ${exam.exam_type ? `<span class="exam-badge-type">${exam.exam_type}</span>` : ''}
+                            </div>
+
+                            <div class="exam-highlight-box">
+                                <div class="exam-highlight-item">
+                                    <span>رقم اللجنة</span>
+                                    <strong>${exam.committee || '-'}</strong>
+                                </div>
+                                ${hasDevice ? `
+                                    <div class="exam-highlight-item">
+                                        <span>رقم الجهاز</span>
+                                        <strong>${exam.device_number}</strong>
+                                    </div>
+                                ` : `
+                                    <div class="exam-highlight-item">
+                                        <span>المكان</span>
+                                        <strong>${exam.location || '-'}</strong>
+                                    </div>
+                                `}
+                            </div>
+
+                            <ul class="exam-details-list">
+                                <li><span>المبنى:</span> <strong>${exam.building || '-'}</strong></li>
+                                ${hasDevice ? `<li><span>المعمل / القاعة:</span> <strong>${exam.location || '-'}</strong></li>` : ''}
+                                <li><span>التاريخ:</span> <strong>${exam.exam_date || '-'}</strong></li>
+                                <li><span>الوقت:</span> <strong dir="ltr">${exam.exam_time || '-'}</strong></li>
+                                <li><span>المدة:</span> <strong>${exam.duration || '-'}</strong></li>
+                            </ul>
+                        </div>
+                    `;
+                }).join('');
+
+                container.innerHTML = `<div class="exam-cards-grid">${cardsHtml}</div>`;
+
+            } catch (err) {
+                console.error('Exam seating fetch error:', err);
+                container.innerHTML = '<div class="exam-status-msg error">حدث خطأ أثناء الاتصال بالسيرفر، يرجى المحاولة لاحقاً.</div>';
+            }
+        }
     </script>
 
 </body>
