@@ -251,6 +251,7 @@
             <button id="ebookTabBtn" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
             <button id="gpaTabBtn" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
             <button id="oralTabBtn" class="tab-btn" onclick="switchTab('oral', this)">🎙️ الامتحان الشفوي</button>
+            <button type="button" class="tab-btn" onclick="openExamSeatingTab()">   📅 جدول الامتحانات </button>
         </div>
     </div>
 
@@ -260,8 +261,8 @@
         <iframe id="gpaFrame" src="student_gpatracker.html" style="display: none;"></iframe>
         <iframe id="oralFrame" src="oral_exam.html" allow="microphone" style="display: none;"></iframe>
     </div>
-    <section id="examSeatingSection" class="exam-seating-section">
-      <div class="exam-seating-header">
+    <section id="examSeatingSection" class="exam-seating-section" style="display: none;"> 
+        <div class="exam-seating-header">
         <h2>جدول الامتحانات وأماكن الجلوس</h2>
         <button type="button" class="btn-print-exams" onclick="window.print()">
           طباعة / حفظ PDF
@@ -440,6 +441,19 @@
             container.innerHTML = '<div class="exam-status-msg error">حدث خطأ أثناء الاتصال بالسيرفر، يرجى المحاولة لاحقاً.</div>';
           }
         }
+        function openExamSeatingTab() {
+      // 1. إخفاء باقي التابات (عدّل الكلاس لو تاباتك ليها كلاس مختلف)
+      document.querySelectorAll('.tab-content, .tab-pane').forEach(el => {
+        el.style.display = 'none';
+        el.classList.remove('active');
+      });
+    
+      // 2. إظهار تاب جدول الامتحانات
+      const examSection = document.getElementById('examSeatingSection');
+      if (examSection) {
+        examSection.style.display = 'block';
+      }
+    }
     </script>
 
 </body>
