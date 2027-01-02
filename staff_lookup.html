@@ -1,1 +1,253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بوابة المعيدين - الاستعلام عن لجان الامتحانات</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: #f3f6fb; color: #1e293b; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 4px 18px rgba(15,23,42,0.06); margin-bottom: 18px; }
+    h1 { margin: 0 0 8px; font-size: 22px; color: #0f172a; }
+    .sub { color: #64748b; font-size: 14px; margin: 0 0 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type="password"], input[type="text"] {
+      flex: 1; min-width: 220px; padding: 12px 14px; border: 1px solid #cbd5e1;
+      border-radius: 10px; font-size: 15px; outline: none;
+    }
+    input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    button {
+      padding: 12px 20px; background: #2563eb; color: #fff; border: none;
+      border-radius: 10px; font-size: 15px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    .hidden { display: none !important; }
+    .error { color: #dc2626; font-size: 14px; margin-top: 10px; font-weight: 600; }
 
+    /* الاقتراحات التلقائية */
+    .search-wrap { position: relative; flex: 1; min-width: 250px; }
+    .search-wrap input { width: 100%; }
+    .suggestions {
+      position: absolute; top: 100%; left: 0; right: 0; background: #fff;
+      border: 1px solid #cbd5e1; border-radius: 10px; margin-top: 4px;
+      max-height: 260px; overflow-y: auto; z-index: 50;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.12);
+    }
+    .sug-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .sug-item:hover { background: #eff6ff; }
+    .sug-name { font-weight: 600; color: #0f172a; }
+    .sug-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+
+    /* بيانات الطالب وكروت الامتحانات */
+    .student-header {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+      padding: 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 16px;
+    }
+    .student-header div { font-size: 14px; }
+    .student-header strong { color: #1e3a8a; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .exam-card {
+      border: 1px solid #e2e8f0; border-right: 4px solid #2563eb;
+      border-radius: 12px; padding: 14px; background: #fff;
+    }
+    .exam-title { font-weight: 700; font-size: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
+    .seat-box {
+      background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+      padding: 10px; display: flex; justify-content: space-around; text-align: center; margin-bottom: 10px;
+    }
+    .seat-box .lbl { font-size: 12px; color: #64748b; }
+    .seat-box .val { font-size: 15px; font-weight: 700; color: #1d4ed8; }
+    .info-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
+    .info-row:last-child { border-bottom: none; }
+    .info-lbl { color: #64748b; }
+    .ltr-val { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- شاشة تسجيل دخول المعيدين -->
+    <div id="loginBox" class="card">
+      <h1>🔒 بوابة المعيدين - الاستعلام عن الطلاب واللجان</h1>
+      <p class="sub">هذه الصفحة محمية بكلمة مرور لعرض كامل بيانات الطلاب (الرقم القومي، الكود، وأماكن الجلوس).</p>
+      <div class="row">
+        <input id="staffPass" type="password" placeholder="أدخل كلمة مرور المعيدين..." onkeydown="if(event.key==='Enter') verifyStaff()" />
+        <button onclick="verifyStaff()">دخول</button>
+      </div>
+      <div id="loginError" class="error"></div>
+    </div>
+
+    <!-- شاشة البحث -->
+    <div id="searchBox" class="card hidden">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <h1 style="margin:0;">🔍 البحث عن طالب</h1>
+        <button class="secondary" onclick="logoutStaff()">خروج</button>
+      </div>
+      <p class="sub">اكتب جزء من الاسم لظهور الاقتراحات التلقائية، أو أدخل كود الطالب أو الرقم القومي.</p>
+      <div class="row">
+        <div class="search-wrap">
+          <input id="searchInput" type="text" placeholder="مثال: محمد أو 250400000 أو الرقم القومي..." autocomplete="off" oninput="onSearchInput()" onkeydown="if(event.key==='Enter') doSearch()" />
+          <div id="suggestionsBox" class="suggestions hidden"></div>
+        </div>
+        <button onclick="doSearch()">بحث</button>
+      </div>
+      <div id="searchError" class="error"></div>
+    </div>
+
+    <!-- النتائج -->
+    <div id="resultsBox"></div>
+  </div>
+
+  <script>
+    const WORKER_URL = 'https://fnuv8.yma00.workers.dev'; // رابط الـ Cloudflare Worker الخاص بك
+    let savedPassword = sessionStorage.getItem('staff_pass') || '';
+    let suggestTimer = null;
+
+    if (savedPassword) {
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('searchBox').classList.remove('hidden');
+    }
+
+    async function callApi(payload) {
+      const res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'staff_exam_lookup', ...payload })
+      });
+      return await res.json();
+    }
+
+    async function verifyStaff() {
+      const pass = document.getElementById('staffPass').value.trim();
+      const err = document.getElementById('loginError');
+      err.textContent = '';
+      if (!pass) { err.textContent = 'يرجى إدخال كلمة المرور'; return; }
+
+      try {
+        const data = await callApi({ password: pass, query: 'test_auth', mode: 'suggest' });
+        if (!data.ok) {
+          err.textContent = data.error || 'كلمة المرور غير صحيحة';
+          return;
+        }
+        savedPassword = pass;
+        sessionStorage.setItem('staff_pass', pass);
+        document.getElementById('loginBox').classList.add('hidden');
+        document.getElementById('searchBox').classList.remove('hidden');
+      } catch (e) {
+        err.textContent = 'حدث خطأ في الاتصال بالسيرفر';
+      }
+    }
+
+    function logoutStaff() {
+      savedPassword = '';
+      sessionStorage.removeItem('staff_pass');
+      document.getElementById('searchBox').classList.add('hidden');
+      document.getElementById('resultsBox').innerHTML = '';
+      document.getElementById('loginBox').classList.remove('hidden');
+    }
+
+    function onSearchInput() {
+      const q = document.getElementById('searchInput').value.trim();
+      const box = document.getElementById('suggestionsBox');
+      clearTimeout(suggestTimer);
+
+      if (q.length < 2) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      suggestTimer = setTimeout(async () => {
+        try {
+          const data = await callApi({ password: savedPassword, query: q, mode: 'suggest' });
+          if (!data.ok || !data.suggestions || !data.suggestions.length) {
+            box.classList.add('hidden');
+            return;
+          }
+          box.innerHTML = data.suggestions.map(s => `
+            <div class="sug-item" onclick="selectSuggestion('${(s.code || s.nationalId || s.name).replace(/'/g, "\\'")}')">
+              <div class="sug-name">${s.name}</div>
+              <div class="sug-meta">الكود: <span class="ltr-val">${s.code}</span> | الرقم القومي: <span class="ltr-val">${s.nationalId}</span></div>
+            </div>
+          `).join('');
+          box.classList.remove('hidden');
+        } catch (e) {}
+      }, 400);
+    }
+
+    function selectSuggestion(val) {
+      document.getElementById('searchInput').value = val;
+      document.getElementById('suggestionsBox').classList.add('hidden');
+      doSearch();
+    }
+
+    async function doSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      const err = document.getElementById('searchError');
+      const resBox = document.getElementById('resultsBox');
+      document.getElementById('suggestionsBox').classList.add('hidden');
+      err.textContent = '';
+
+      if (!q) { err.textContent = 'يرجى كتابة الاسم أو الكود أو الرقم القومي'; return; }
+
+      resBox.innerHTML = '<div class="card">جاري البحث...</div>';
+      try {
+        const data = await callApi({ password: savedPassword, query: q, mode: 'search' });
+        if (!data.ok) {
+          resBox.innerHTML = '';
+          err.textContent = data.error || 'تعذر تنفيذ البحث';
+          return;
+        }
+        if (!data.results || !data.results.length) {
+          resBox.innerHTML = '<div class="card">لم يتم العثور على نتائج مطابقة.</div>';
+          return;
+        }
+        renderResults(data.results);
+      } catch (e) {
+        resBox.innerHTML = '';
+        err.textContent = 'حدث خطأ في الاتصال بالسيرفر';
+      }
+    }
+
+    function renderResults(students) {
+      const resBox = document.getElementById('resultsBox');
+      resBox.innerHTML = students.map(st => `
+        <div class="card">
+          <div class="student-header">
+            <div><strong>الاسم:</strong> ${st.name}</div>
+            <div><strong>كود الطالب:</strong> <span class="ltr-val">${st.code}</span></div>
+            <div><strong>الرقم القومي:</strong> <span class="ltr-val">${st.nationalId}</span></div>
+          </div>
+          <div class="grid">
+            ${st.exams.map(ex => `
+              <div class="exam-card">
+                <div class="exam-title">
+                  <span>${ex.course}</span>
+                  <span class="badge">${ex.type}</span>
+                </div>
+                <div class="seat-box">
+                  <div>
+                    <div class="lbl">رقم اللجنة</div>
+                    <div class="val">${ex.committee}</div>
+                  </div>
+                  <div>
+                    <div class="lbl">${ex.device ? 'رقم الجهاز' : 'المكان'}</div>
+                    <div class="val ltr-val">${ex.device || ex.location}</div>
+                  </div>
+                </div>
+                <div class="info-row"><span class="info-lbl">المبنى:</span><span>${ex.building}</span></div>
+                <div class="info-row"><span class="info-lbl">المعمل / القاعة:</span><span class="ltr-val">${ex.location}</span></div>
+                <div class="info-row"><span class="info-lbl">التاريخ:</span><span>${ex.date}</span></div>
+                <div class="info-row"><span class="info-lbl">الوقت:</span><span class="ltr-val">${ex.time}</span></div>
+                <div class="info-row"><span class="info-lbl">المدة:</span><span class="ltr-val">${ex.duration}</span></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
