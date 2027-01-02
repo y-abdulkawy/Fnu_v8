@@ -251,7 +251,7 @@
             <button id="ebookTabBtn" class="tab-btn active" onclick="switchTab('ebook', this)">📚 الكتاب الإلكتروني</button>
             <button id="gpaTabBtn" class="tab-btn" onclick="switchTab('gpa', this)">📊 المعدل التراكمي (GPA)</button>
             <button id="oralTabBtn" class="tab-btn" onclick="switchTab('oral', this)">🎙️ الامتحان الشفوي</button>
-            <button type="button" class="tab-btn" onclick="openExamSeatingTab()">   📅 جدول الامتحانات </button>
+            <button id="examTabBtn" type="button" class="tab-btn" onclick="switchTab('exam', this)">📅 جدول الامتحانات</button>        
         </div>
     </div>
 
@@ -311,21 +311,31 @@
         }
 
         function switchTab(tabName, btn) {
+            // إخفاء جميع الصفحات والـ iframes وقسم الامتحانات
+            document.querySelector('.iframe-container').style.display = 'none';
             document.getElementById('ebookFrame').style.display = 'none';
             document.getElementById('gpaFrame').style.display = 'none';
             document.getElementById('oralFrame').style.display = 'none';
+            document.getElementById('examSeatingSection').style.display = 'none';
+        
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-
+        
+            // إظهار التابة المطلوبة فقط
             if (tabName === 'ebook') {
+                document.querySelector('.iframe-container').style.display = 'block';
                 document.getElementById('ebookFrame').style.display = 'block';
             } else if (tabName === 'gpa') {
+                document.querySelector('.iframe-container').style.display = 'block';
                 document.getElementById('gpaFrame').style.display = 'block';
             } else if (tabName === 'oral') {
+                document.querySelector('.iframe-container').style.display = 'block';
                 document.getElementById('oralFrame').style.display = 'block';
+            } else if (tabName === 'exam') {
+                document.getElementById('examSeatingSection').style.display = 'block';
             }
+        
             if (btn) btn.classList.add('active');
         }
-
         // استقبال إشعار الدخول/الخروج من student_ebook.html
         window.addEventListener('message', function(event) {
             if (event.data && event.data.type === 'STUDENT_AUTH_CHANGED') {
@@ -341,27 +351,7 @@
         });
 
         // التحقق عند تحميل الصفحة
-        // التحقق عند تحميل الصفحة + تحميل جدول الامتحانات تلقائياً
-// التحقق عند تحميل الصفحة + تحميل جدول الامتحانات تلقائياً
-        window.addEventListener('DOMContentLoaded', function() {
-            const isLoggedIn = hasSavedStudentSession();
-            setTabsVisibility(isLoggedIn);
 
-            if (isLoggedIn) {
-                try {
-                    const savedSession = JSON.parse(localStorage.getItem(STUDENT_SESSION_KEY) || '{}');
-                    const id = (savedSession.user && savedSession.user.nationalId)
-                            || (savedSession.user && savedSession.user.studentCode)
-                            || savedSession.nationalId
-                            || '';
-                    if (id) {
-                        loadStudentExamSeating(id);
-                    }
-                } catch (e) {
-                    console.error('Error reading student session:', e);
-                }
-            }
-        });
         async function loadStudentExamSeating(nationalId) {
           const container = document.getElementById('examCardsContainer');
           const infoBar = document.getElementById('examStudentInfo');
@@ -441,13 +431,7 @@
             container.innerHTML = '<div class="exam-status-msg error">حدث خطأ أثناء الاتصال بالسيرفر، يرجى المحاولة لاحقاً.</div>';
           }
         }
-        function openExamSeatingTab() {
-      // 1. إخفاء باقي التابات (عدّل الكلاس لو تاباتك ليها كلاس مختلف)
-      document.querySelectorAll('.tab-content, .tab-pane').forEach(el => {
-        el.style.display = 'none';
-        el.classList.remove('active');
-      });
-    
+
       // 2. إظهار تاب جدول الامتحانات
       const examSection = document.getElementById('examSeatingSection');
       if (examSection) {
