@@ -301,7 +301,7 @@
                 guestTitle.style.display = 'none';
 
                 // إظهار زر الامتحان الشفوي لكود التجربة فقط
-                const TEST_ORAL_CODES = ['YOUR_TEST_CODE']; // <-- غيّر الكود ده بكود الطالب التجريبي بتاعك
+                const TEST_ORAL_CODES = ['10000000000000']; // <-- غيّر الكود ده بكود الطالب التجريبي بتاعك
                 if (oralTabBtn) {
                     const currentCode = String(studentCode).trim(); // لو اسم المتغير عندك مختلف عن studentCode غيّره هنا
                     oralTabBtn.style.display = TEST_ORAL_CODES.includes(currentCode) ? '' : 'none';
