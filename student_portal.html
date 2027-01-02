@@ -340,8 +340,27 @@
         });
 
         // التحقق عند تحميل الصفحة
+        // التحقق عند تحميل الصفحة + تحميل جدول الامتحانات تلقائياً
         window.addEventListener('DOMContentLoaded', function() {
-            setTabsVisibility(hasSavedStudentSession());
+            const isLoggedIn = hasSavedStudentSession();
+            setTabsVisibility(isLoggedIn);
+
+            if (isLoggedIn) {
+                try {
+                    const savedSession = JSON.parse(localStorage.getItem(STUDENT_SESSION_KEY) || '{}');
+                    const id = savedSession.nationalId
+                            || savedSession.national_id
+                            || savedSession.studentId
+                            || savedSession.student_id
+                            || savedSession.id
+                            || '';
+                    if (id) {
+                        loadStudentExamSeating(id);
+                    }
+                } catch (e) {
+                    console.error('Error reading student session:', e);
+                }
+            }
         });
         async function loadStudentExamSeating(nationalId) {
           const container = document.getElementById('examCardsContainer');
