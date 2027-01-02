@@ -22,8 +22,15 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
             z-index: 1000;
         }
+                /*RTL */
 
-        /* حاوية أزرار التابات (مخفية قبل تسجيل الدخول) */
+        .ltr-value {
+            direction: ltr;
+            unicode-bidi: isolate;
+            display: inline-block;
+            text-align: left; /* أو right لو عايزها تفضل بمحاذاة اليمين */
+        }
+                /* حاوية أزرار التابات (مخفية قبل تسجيل الدخول) */
         .portal-tabs-group {
             display: none;
             justify-content: center;
