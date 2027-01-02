@@ -341,6 +341,7 @@
 
         // التحقق عند تحميل الصفحة
         // التحقق عند تحميل الصفحة + تحميل جدول الامتحانات تلقائياً
+// التحقق عند تحميل الصفحة + تحميل جدول الامتحانات تلقائياً
         window.addEventListener('DOMContentLoaded', function() {
             const isLoggedIn = hasSavedStudentSession();
             setTabsVisibility(isLoggedIn);
@@ -348,11 +349,9 @@
             if (isLoggedIn) {
                 try {
                     const savedSession = JSON.parse(localStorage.getItem(STUDENT_SESSION_KEY) || '{}');
-                    const id = savedSession.nationalId
-                            || savedSession.national_id
-                            || savedSession.studentId
-                            || savedSession.student_id
-                            || savedSession.id
+                    const id = (savedSession.user && savedSession.user.nationalId)
+                            || (savedSession.user && savedSession.user.studentCode)
+                            || savedSession.nationalId
                             || '';
                     if (id) {
                         loadStudentExamSeating(id);
